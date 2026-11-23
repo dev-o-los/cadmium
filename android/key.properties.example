@@ -1,0 +1,7 @@
+# Example key.properties configuration
+# Place this file at android/key.properties (or android/app/key.properties) if you wish to use a custom private keystore.
+# Do not commit real passwords or private keystores if you want to keep them secret.
+storePassword=cadmium2026
+keyPassword=cadmium2026
+keyAlias=cadmium
+storeFile=cadmium-release.jks

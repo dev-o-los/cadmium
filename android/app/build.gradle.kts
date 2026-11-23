@@ -1,7 +1,19 @@
+import java.io.FileInputStream
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+}
+
+val keystoreProperties = Properties()
+val keyPropertiesFile = rootProject.file("key.properties")
+val appKeyPropertiesFile = file("key.properties")
+if (keyPropertiesFile.exists()) {
+    keystoreProperties.load(FileInputStream(keyPropertiesFile))
+} else if (appKeyPropertiesFile.exists()) {
+    keystoreProperties.load(FileInputStream(appKeyPropertiesFile))
 }
 
 android {
@@ -29,11 +41,47 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        create("release") {
+            val keyStorePath = System.getenv("KEYSTORE_PATH")
+                ?: keystoreProperties.getProperty("storeFile")
+                ?: "cadmium-release.jks"
+            val storePass = System.getenv("KEYSTORE_PASSWORD")
+                ?: keystoreProperties.getProperty("storePassword")
+                ?: "cadmium2026"
+            val keyId = System.getenv("KEY_ALIAS")
+                ?: keystoreProperties.getProperty("keyAlias")
+                ?: "cadmium"
+            val keyPass = System.getenv("KEY_PASSWORD")
+                ?: keystoreProperties.getProperty("keyPassword")
+                ?: "cadmium2026"
+
+            val storeFileObj = file(keyStorePath)
+            val rootStoreFileObj = rootProject.file(keyStorePath)
+            if (storeFileObj.exists()) {
+                storeFile = storeFileObj
+                storePassword = storePass
+                keyAlias = keyId
+                keyPassword = keyPass
+            } else if (rootStoreFileObj.exists()) {
+                storeFile = rootStoreFileObj
+                storePassword = storePass
+                keyAlias = keyId
+                keyPassword = keyPass
+            } else {
+                // Fallback to debug keys if custom release keystore file is not found
+                val debugConfig = signingConfigs.getByName("debug")
+                storeFile = debugConfig.storeFile
+                storePassword = debugConfig.storePassword
+                keyAlias = debugConfig.keyAlias
+                keyPassword = debugConfig.keyPassword
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 }
