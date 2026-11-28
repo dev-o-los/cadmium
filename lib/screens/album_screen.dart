@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
@@ -880,62 +882,79 @@ class _AlbumScreenState extends ConsumerState<AlbumScreen> {
                   ),
                 ),
 
-                // Search Bar (if search is toggled on)
+                // Frosted Glass Search Bar (if search is toggled on)
                 if (_isSearching)
                   SliverToBoxAdapter(
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 20,
-                        vertical: 8,
-                      ),
-                      child: Container(
-                        height: 44,
-                        decoration: BoxDecoration(
-                          color: AppColors.appleDarkSurfaceHigh,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        child: Row(
-                          children: [
-                            const Icon(
-                              CupertinoIcons.search,
-                              color: AppColors.appleSecondaryText,
-                              size: 20,
+                      padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(16),
+                        child: BackdropFilter(
+                          filter: ui.ImageFilter.blur(sigmaX: 28, sigmaY: 28),
+                          child: Container(
+                            height: 46,
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: [
+                                  Colors.white.withValues(alpha: 0.16),
+                                  Colors.white.withValues(alpha: 0.08),
+                                ],
+                              ),
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.24),
+                                width: 0.75,
+                              ),
                             ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: TextField(
-                                controller: _searchController,
-                                autofocus: true,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 15,
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  CupertinoIcons.search,
+                                  color: Colors.white.withValues(alpha: 0.72),
+                                  size: 19,
                                 ),
-                                decoration: const InputDecoration(
-                                  hintText: 'Search in this album...',
-                                  hintStyle: TextStyle(
-                                    color: AppColors.appleSecondaryText,
-                                    fontSize: 14,
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: TextField(
+                                    controller: _searchController,
+                                    autofocus: true,
+                                    cursorColor: Colors.white,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w400,
+                                    ),
+                                    decoration: InputDecoration(
+                                      hintText: 'Search in this album...',
+                                      hintStyle: TextStyle(
+                                        color: Colors.white.withValues(alpha: 0.55),
+                                        fontSize: 14.5,
+                                      ),
+                                      border: InputBorder.none,
+                                      isDense: true,
+                                      contentPadding: EdgeInsets.zero,
+                                    ),
+                                    onChanged: _onSearchChanged,
                                   ),
-                                  border: InputBorder.none,
-                                  isDense: true,
                                 ),
-                                onChanged: _onSearchChanged,
-                              ),
+                                if (_searchController.text.isNotEmpty)
+                                  GestureDetector(
+                                    onTap: () {
+                                      _searchController.clear();
+                                      _onSearchChanged('');
+                                    },
+                                    child: Icon(
+                                      CupertinoIcons.clear_thick_circled,
+                                      color: Colors.white.withValues(alpha: 0.68),
+                                      size: 18,
+                                    ),
+                                  ),
+                              ],
                             ),
-                            if (_searchController.text.isNotEmpty)
-                              GestureDetector(
-                                onTap: () {
-                                  _searchController.clear();
-                                  _onSearchChanged('');
-                                },
-                                child: const Icon(
-                                  CupertinoIcons.clear_thick_circled,
-                                  color: AppColors.appleSecondaryText,
-                                  size: 18,
-                                ),
-                              ),
-                          ],
+                          ),
                         ),
                       ),
                     ),

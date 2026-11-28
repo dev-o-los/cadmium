@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../constants/app_colors.dart';
 import '../constants/apple_typography.dart';
@@ -283,21 +282,17 @@ class SearchScreenState extends ConsumerState<SearchScreen> {
     );
   }
 
-  /// Liquid Glass frosted container for search input matching Apple Music style.
+  /// Secondary-surface rounded search bar matching the dark background cleanly.
   Widget _buildLiquidGlassSearchBar() {
-    return GlassContainer(
+    return Container(
       height: 48,
-      useOwnLayer: true,
-      shape: const LiquidRoundedSuperellipse(borderRadius: 24),
-      color: const Color(0x18FFFFFF),
-      settings: const LiquidGlassSettings(
-        thickness: 24,
-        blur: 24,
-        refractiveIndex: 1.25,
-        lightIntensity: 0.75,
-        specularSharpness: GlassSpecularSharpness.sharp,
-        fresnelStrength: 1.30,
-        rimLight: 0.45,
+      decoration: BoxDecoration(
+        color: AppColors.appleDarkSurface,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.08),
+          width: 0.6,
+        ),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14),
