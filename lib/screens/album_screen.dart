@@ -867,25 +867,18 @@ class _AlbumScreenState extends ConsumerState<AlbumScreen> {
           // 2. Scrollable Album Content
           NotificationListener<ScrollNotification>(
             onNotification: _handleScrollNotification,
-            child: RefreshIndicator(
-              color: Colors.white,
-              backgroundColor: AppColors.appleDarkSurface,
-              edgeOffset: MediaQuery.of(context).padding.top + 56,
-              displacement: 48.0,
-              strokeWidth: 2.4,
-              onRefresh: _loadAlbumDetails,
-              child: CustomScrollView(
-                controller: _scrollController,
-                physics: const AlwaysScrollableScrollPhysics(
-                  parent: BouncingScrollPhysics(),
-                ),
-                slivers: [
-                  // Top Spacing for Floating App Bar
-                  SliverToBoxAdapter(
-                    child: SizedBox(
-                      height: MediaQuery.of(context).padding.top + 52,
-                    ),
+            child: CustomScrollView(
+              controller: _scrollController,
+              physics: const AlwaysScrollableScrollPhysics(
+                parent: BouncingScrollPhysics(),
+              ),
+              slivers: [
+                // Top Spacing for Floating App Bar + breathing room above album art
+                SliverToBoxAdapter(
+                  child: SizedBox(
+                    height: MediaQuery.of(context).padding.top + 68,
                   ),
+                ),
 
                 // Search Bar (if search is toggled on)
                 if (_isSearching)
@@ -1520,7 +1513,6 @@ class _AlbumScreenState extends ConsumerState<AlbumScreen> {
                     ),
                   ),
               ],
-            ),
             ),
           ),
 

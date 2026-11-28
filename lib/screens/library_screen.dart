@@ -84,12 +84,26 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
 
     return Stack(
       children: [
-        ListView(
-          controller: _scrollController,
-          physics: const AlwaysScrollableScrollPhysics(
-            parent: BouncingScrollPhysics(),
-          ),
-          padding: EdgeInsets.fromLTRB(0, topPadding + 34, 0, 160),
+        RefreshIndicator(
+          color: Colors.white,
+          backgroundColor: AppColors.appleDarkSurface,
+          edgeOffset: topPadding + 14,
+          displacement: 48.0,
+          strokeWidth: 2.4,
+          onRefresh: () async {
+            if (isLoggedIn) {
+              await ref.read(youtubeLikedSongsProvider.notifier).fetchLikedSongs();
+            }
+            ref.invalidate(userPlaylistsProvider);
+            ref.invalidate(userAlbumsProvider);
+            ref.invalidate(userArtistsProvider);
+          },
+          child: ListView(
+            controller: _scrollController,
+            physics: const AlwaysScrollableScrollPhysics(
+              parent: BouncingScrollPhysics(),
+            ),
+            padding: EdgeInsets.fromLTRB(0, topPadding + 34, 0, 160),
           children: [
             // 1. Library Title (in body content, fades smoothly under top bezel on scroll)
             const Padding(
@@ -291,6 +305,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
               const SizedBox(height: 28),
             ],
           ],
+          ),
         ),
         // Dynamic Apple-style status bar blur & fading dissolve on scroll
         TopStatusBarBlur(scrollController: _scrollController),
