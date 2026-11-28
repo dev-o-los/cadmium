@@ -471,6 +471,9 @@ class _HomeFeedScreenState extends ConsumerState<HomeFeedScreen> {
         RefreshIndicator(
           color: Colors.white,
           backgroundColor: AppColors.appleDarkSurface,
+          edgeOffset: topPadding + 14,
+          displacement: 48.0,
+          strokeWidth: 2.4,
           onRefresh: () => ref.read(homeDataProvider.notifier).refresh(),
           child: ListView.builder(
             controller: _scrollController,
@@ -696,7 +699,7 @@ class _HomeFeedScreenState extends ConsumerState<HomeFeedScreen> {
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           fontSize: 13,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.w500,
                           color: Colors.white,
                           letterSpacing: 0.1,
                         ),
@@ -708,7 +711,7 @@ class _HomeFeedScreenState extends ConsumerState<HomeFeedScreen> {
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           fontSize: 17,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w600,
                           color: Colors.white,
                           letterSpacing: -0.2,
                           height: 1.15,

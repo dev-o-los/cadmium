@@ -51,7 +51,7 @@ void showTrackOptionsModal(
     context: context,
     barrierDismissible: true,
     barrierLabel: 'TrackMenu',
-    barrierColor: Colors.black.withValues(alpha: 0.35),
+    barrierColor: Colors.black.withValues(alpha: 0.14),
     transitionDuration: const Duration(milliseconds: 220),
     pageBuilder: (dialogContext, animation, secondaryAnimation) {
       final media = MediaQuery.of(dialogContext);
@@ -68,17 +68,20 @@ void showTrackOptionsModal(
         final preferBelow = resolvedAnchor.dy < screenSize.height * 0.55;
         final top = preferBelow
             ? resolvedAnchor.dy
-                .clamp(
-                  safeTop,
-                  math.max(safeTop, screenSize.height - safeBottom - maxCardHeight),
-                )
-                .toDouble()
+                  .clamp(
+                    safeTop,
+                    math.max(
+                      safeTop,
+                      screenSize.height - safeBottom - maxCardHeight,
+                    ),
+                  )
+                  .toDouble()
             : (resolvedAnchor.dy - maxCardHeight)
-                .clamp(
-                  safeTop,
-                  math.max(safeTop, screenSize.height - safeBottom - 260.0),
-                )
-                .toDouble();
+                  .clamp(
+                    safeTop,
+                    math.max(safeTop, screenSize.height - safeBottom - 260.0),
+                  )
+                  .toDouble();
 
         return Stack(
           children: [
@@ -127,10 +130,17 @@ void showTrackOptionsModal(
       );
 
       final screenSize = MediaQuery.sizeOf(context);
-      Alignment scaleAlignment = anchorAlignment ?? const Alignment(0.85, -0.75);
+      Alignment scaleAlignment =
+          anchorAlignment ?? const Alignment(0.85, -0.75);
       if (resolvedAnchor != null) {
-        final ax = ((resolvedAnchor.dx / screenSize.width) * 2 - 1).clamp(-1.0, 1.0);
-        final ay = ((resolvedAnchor.dy / screenSize.height) * 2 - 1).clamp(-1.0, 1.0);
+        final ax = ((resolvedAnchor.dx / screenSize.width) * 2 - 1).clamp(
+          -1.0,
+          1.0,
+        );
+        final ay = ((resolvedAnchor.dy / screenSize.height) * 2 - 1).clamp(
+          -1.0,
+          1.0,
+        );
         scaleAlignment = Alignment(ax, ay);
       }
 
@@ -182,36 +192,23 @@ class _TrackMenuCard extends ConsumerWidget {
 
     return RepaintBoundary(
       child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxWidth: 300,
-          maxHeight: maxCardHeight,
-        ),
+        constraints: BoxConstraints(maxWidth: 300, maxHeight: maxCardHeight),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(24),
           child: BackdropFilter(
-            filter: ui.ImageFilter.blur(sigmaX: 36, sigmaY: 36),
+            filter: ui.ImageFilter.blur(sigmaX: 38, sigmaY: 38),
             child: Container(
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [
-                    Color(0x66222228),
-                    Color(0x80121216),
-                  ],
+                  colors: [Color(0x4D1A1A20), Color(0x66121216)],
                 ),
                 borderRadius: BorderRadius.circular(24),
                 border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.24),
-                  width: 0.8,
+                  color: Colors.white.withValues(alpha: 0.26),
+                  width: 0.85,
                 ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.35),
-                    blurRadius: 28,
-                    offset: const Offset(0, 12),
-                  ),
-                ],
               ),
               child: SingleChildScrollView(
                 physics: const BouncingScrollPhysics(),
@@ -227,136 +224,159 @@ class _TrackMenuCard extends ConsumerWidget {
                     _buildMenuDivider(),
 
                     // 2. Add to Playlist
-                  _buildMenuItem(
-                    icon: Icons.playlist_add_rounded,
-                    title: 'Add to playlist',
-                    onTap: () {
-                      onDismiss();
-                      if (parentContext.mounted) {
-                        _showAddToPlaylistSheet(parentContext, ref);
-                      }
-                    },
-                  ),
+                    _buildMenuItem(
+                      icon: Icons.playlist_add_rounded,
+                      title: 'Add to playlist',
+                      onTap: () {
+                        onDismiss();
+                        if (parentContext.mounted) {
+                          _showAddToPlaylistSheet(parentContext, ref);
+                        }
+                      },
+                    ),
 
-                  // 3. Start Radio / Autoplay
-                  Consumer(
-                    builder: (context, ref, _) {
-                      final isAutoplay = ref.watch(playerProvider.select((s) => s.isAutoplay));
-                      final isCurrentSong = ref.watch(playerProvider.select((s) => s.currentSong?.id == song.id));
-                      final activeAutoplay = isCurrentSong && isAutoplay;
-
-                      return _buildMenuItem(
-                        icon: CupertinoIcons.infinite,
-                        title: activeAutoplay ? 'Autoplay: On' : 'Start radio',
-                        subtitle: activeAutoplay
-                            ? 'Turn off autoplay & remove similar music'
-                            : 'Autoplay similar music',
-                        onTap: () {
-                          onDismiss();
-                          if (activeAutoplay) {
-                            ref.read(playerProvider.notifier).setAutoplay(false);
-                            if (parentContext.mounted) {
-                              showWavifySnackBar(parentContext, 'Autoplay turned off');
-                            }
-                          } else if (isCurrentSong) {
-                            ref.read(playerProvider.notifier).setAutoplay(true);
-                            if (parentContext.mounted) {
-                              showWavifySnackBar(
-                                parentContext,
-                                'Autoplay enabled for "${song.title}"',
-                              );
-                            }
-                          } else {
-                            ref.read(playerProvider.notifier).startRadio(song);
-                            if (parentContext.mounted) {
-                              showWavifySnackBar(
-                                parentContext,
-                                'Starting radio based on "${song.title}"',
-                              );
-                            }
-                          }
-                        },
-                      );
-                    },
-                  ),
-
-                  // 4. Play Next
-                  _buildMenuItem(
-                    icon: Icons.playlist_play_rounded,
-                    title: 'Play next',
-                    onTap: () {
-                      onDismiss();
-                      ref.read(playerProvider.notifier).playNext(song);
-                      if (parentContext.mounted) {
-                        showWavifySnackBar(
-                          parentContext,
-                          'Added "${song.title}" to play next',
+                    // 3. Start Radio / Autoplay
+                    Consumer(
+                      builder: (context, ref, _) {
+                        final isAutoplay = ref.watch(
+                          playerProvider.select((s) => s.isAutoplay),
                         );
-                      }
-                    },
-                  ),
+                        final isCurrentSong = ref.watch(
+                          playerProvider.select(
+                            (s) => s.currentSong?.id == song.id,
+                          ),
+                        );
+                        final activeAutoplay = isCurrentSong && isAutoplay;
 
-                  _buildMenuDivider(),
+                        return _buildMenuItem(
+                          icon: CupertinoIcons.infinite,
+                          title: activeAutoplay
+                              ? 'Autoplay: On'
+                              : 'Start radio',
+                          subtitle: activeAutoplay
+                              ? 'Turn off autoplay & remove similar music'
+                              : 'Autoplay similar music',
+                          onTap: () {
+                            onDismiss();
+                            if (activeAutoplay) {
+                              ref
+                                  .read(playerProvider.notifier)
+                                  .setAutoplay(false);
+                              if (parentContext.mounted) {
+                                showWavifySnackBar(
+                                  parentContext,
+                                  'Autoplay turned off',
+                                );
+                              }
+                            } else if (isCurrentSong) {
+                              ref
+                                  .read(playerProvider.notifier)
+                                  .setAutoplay(true);
+                              if (parentContext.mounted) {
+                                showWavifySnackBar(
+                                  parentContext,
+                                  'Autoplay enabled for "${song.title}"',
+                                );
+                              }
+                            } else {
+                              ref
+                                  .read(playerProvider.notifier)
+                                  .startRadio(song);
+                              if (parentContext.mounted) {
+                                showWavifySnackBar(
+                                  parentContext,
+                                  'Starting radio based on "${song.title}"',
+                                );
+                              }
+                            }
+                          },
+                        );
+                      },
+                    ),
 
-                  // 5. Open Album
-                  _buildMenuItem(
-                    icon: Icons.album_rounded,
-                    title: 'Open album',
-                    subtitle: (song.album != null && song.album!.trim().isNotEmpty)
-                        ? song.album!.trim()
-                        : song.title.trim(),
-                    onTap: () {
-                      onDismiss();
-                      if (!parentContext.mounted) return;
-                      final albumName = (song.album != null && song.album!.trim().isNotEmpty)
+                    // 4. Play Next
+                    _buildMenuItem(
+                      icon: Icons.playlist_play_rounded,
+                      title: 'Play next',
+                      onTap: () {
+                        onDismiss();
+                        ref.read(playerProvider.notifier).playNext(song);
+                        if (parentContext.mounted) {
+                          showWavifySnackBar(
+                            parentContext,
+                            'Added "${song.title}" to play next',
+                          );
+                        }
+                      },
+                    ),
+
+                    _buildMenuDivider(),
+
+                    // 5. Open Album
+                    _buildMenuItem(
+                      icon: Icons.album_rounded,
+                      title: 'Open album',
+                      subtitle:
+                          (song.album != null && song.album!.trim().isNotEmpty)
                           ? song.album!.trim()
-                          : song.title.trim();
-                      openAlbumScreen(
-                        parentContext,
-                        AlbumItem(
-                          id: song.id,
-                          title: albumName,
-                          artist: song.artist,
-                          thumbnailUrl: song.thumbnailUrl,
-                        ),
-                      );
-                    },
-                  ),
+                          : song.title.trim(),
+                      onTap: () {
+                        onDismiss();
+                        if (!parentContext.mounted) return;
+                        final albumName =
+                            (song.album != null &&
+                                song.album!.trim().isNotEmpty)
+                            ? song.album!.trim()
+                            : song.title.trim();
+                        openAlbumScreen(
+                          parentContext,
+                          AlbumItem(
+                            id: song.id,
+                            title: albumName,
+                            artist: song.artist,
+                            thumbnailUrl: song.thumbnailUrl,
+                          ),
+                        );
+                      },
+                    ),
 
-                  // 6. View Artist
-                  _buildMenuItem(
-                    icon: Icons.person_rounded,
-                    title: 'View Artist: ${song.artist}',
-                    onTap: () {
-                      onDismiss();
-                      if (parentContext.mounted) {
-                        openArtistScreen(parentContext, artistName: song.artist);
-                      }
-                    },
-                  ),
+                    // 6. View Artist
+                    _buildMenuItem(
+                      icon: Icons.person_rounded,
+                      title: 'View Artist: ${song.artist}',
+                      onTap: () {
+                        onDismiss();
+                        if (parentContext.mounted) {
+                          openArtistScreen(
+                            parentContext,
+                            artistName: song.artist,
+                          );
+                        }
+                      },
+                    ),
 
-                  // 7. Song Info
-                  _buildMenuItem(
-                    icon: Icons.info_outline_rounded,
-                    title: 'Song Info',
-                    onTap: () {
-                      onDismiss();
-                      if (parentContext.mounted) {
-                        _showSongInfoDialog(parentContext);
-                      }
-                    },
-                  ),
+                    // 7. Song Info
+                    _buildMenuItem(
+                      icon: Icons.info_outline_rounded,
+                      title: 'Song Info',
+                      onTap: () {
+                        onDismiss();
+                        if (parentContext.mounted) {
+                          _showSongInfoDialog(parentContext);
+                        }
+                      },
+                    ),
 
-                  const SizedBox(height: 10),
-                ],
+                    const SizedBox(height: 10),
+                  ],
+                ),
               ),
             ),
           ),
         ),
       ),
-    ),
-  );
-}
+    );
+  }
 
   Widget _buildTopActionRow(BuildContext context, WidgetRef ref) {
     return Padding(
@@ -479,13 +499,7 @@ class _TrackMenuCard extends ConsumerWidget {
             SizedBox(
               width: 28,
               height: 28,
-              child: Center(
-                child: Icon(
-                  icon,
-                  color: Colors.white,
-                  size: 22,
-                ),
-              ),
+              child: Center(child: Icon(icon, color: Colors.white, size: 22)),
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -574,7 +588,10 @@ class _TrackMenuCard extends ConsumerWidget {
                   Navigator.pop(ctx);
                   ref.read(favoritesProvider.notifier).toggleFavorite(song);
                   ref.read(musicServiceProvider).likeSong(song.id);
-                  showWavifySnackBar(context, 'Added "${song.title}" to Favorites');
+                  showWavifySnackBar(
+                    context,
+                    'Added "${song.title}" to Favorites',
+                  );
                 },
               ),
               for (final pl in savedPlaylists) ...[
@@ -688,12 +705,13 @@ class _TrackMenuCard extends ConsumerWidget {
                       if (title.isNotEmpty) {
                         Navigator.pop(context);
                         final playlistId =
-                            await ref.read(musicServiceProvider).createPlaylist(
-                                  title,
-                                  firstVideoId: song.id,
-                                ) ??
+                            await ref
+                                .read(musicServiceProvider)
+                                .createPlaylist(title, firstVideoId: song.id) ??
                             'local_${DateTime.now().millisecondsSinceEpoch}';
-                        await ref.read(savedPlaylistsProvider.notifier).addPlaylist(
+                        await ref
+                            .read(savedPlaylistsProvider.notifier)
+                            .addPlaylist(
                               PlaylistItem(
                                 id: playlistId,
                                 title: title,
@@ -703,7 +721,10 @@ class _TrackMenuCard extends ConsumerWidget {
                               ),
                             );
                         if (context.mounted) {
-                          showWavifySnackBar(context, 'Created playlist "$title"');
+                          showWavifySnackBar(
+                            context,
+                            'Created playlist "$title"',
+                          );
                         }
                       }
                     },
@@ -740,7 +761,9 @@ class _TrackMenuCard extends ConsumerWidget {
   void _showSongInfoDialog(BuildContext context) {
     final durationLabel = song.formattedDuration.isNotEmpty
         ? song.formattedDuration
-        : (song.durationSeconds != null ? '${song.durationSeconds}s' : 'Unknown');
+        : (song.durationSeconds != null
+              ? '${song.durationSeconds}s'
+              : 'Unknown');
     final albumLabel = song.cleanAlbum ?? 'Single';
 
     showAppleFrostedDialog(
@@ -937,7 +960,11 @@ class _TrackMenuCard extends ConsumerWidget {
     );
   }
 
-  Widget _buildCopyableInfoRow(BuildContext context, String label, String value) {
+  Widget _buildCopyableInfoRow(
+    BuildContext context,
+    String label,
+    String value,
+  ) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(

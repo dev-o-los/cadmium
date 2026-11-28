@@ -25,7 +25,7 @@ Future<T?> showAppleGlassBottomSheet<T>({
     enableDrag: enableDrag,
     isDismissible: isDismissible,
     backgroundColor: Colors.transparent,
-    barrierColor: Colors.black.withValues(alpha: 0.24),
+    barrierColor: Colors.black.withValues(alpha: 0.14),
     sheetAnimationStyle: const AnimationStyle(
       duration: Duration(milliseconds: 340),
       reverseDuration: Duration(milliseconds: 260),
@@ -61,29 +61,22 @@ class AppleGlassBottomSheetContainer extends StatelessWidget {
         child: ClipRRect(
           borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
           child: BackdropFilter(
-            filter: ui.ImageFilter.blur(sigmaX: 36, sigmaY: 36),
+            filter: ui.ImageFilter.blur(sigmaX: 38, sigmaY: 38),
             child: Container(
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: [
-                    Color(0x66222228),
-                    Color(0x80121216),
+                    Color(0x4D1A1A20),
+                    Color(0x66121216),
                   ],
                 ),
                 borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
                 border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.24),
-                  width: 0.8,
+                  color: Colors.white.withValues(alpha: 0.26),
+                  width: 0.85,
                 ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.35),
-                    blurRadius: 32,
-                    offset: const Offset(0, -6),
-                  ),
-                ],
               ),
             child: SafeArea(
               top: false,
@@ -136,7 +129,7 @@ Future<T?> showAppleFrostedDialog<T>({
     context: context,
     barrierDismissible: barrierDismissible,
     barrierLabel: 'AppleFrostedDialog',
-    barrierColor: barrierColor ?? Colors.black.withValues(alpha: 0.32),
+    barrierColor: barrierColor ?? Colors.black.withValues(alpha: 0.14),
     transitionDuration: const Duration(milliseconds: 220),
     pageBuilder: (dialogContext, animation, secondaryAnimation) {
       return SafeArea(
@@ -195,29 +188,22 @@ class AppleFrostedDialogCard extends StatelessWidget {
         child: ClipRRect(
           borderRadius: BorderRadius.circular(22),
           child: BackdropFilter(
-            filter: ui.ImageFilter.blur(sigmaX: 36, sigmaY: 36),
+            filter: ui.ImageFilter.blur(sigmaX: 38, sigmaY: 38),
             child: Container(
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: [
-                    Color(0x66222228),
-                    Color(0x80121216),
+                    Color(0x4D1A1A20),
+                    Color(0x66121216),
                   ],
                 ),
                 borderRadius: BorderRadius.circular(22),
                 border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.24),
-                  width: 0.8,
+                  color: Colors.white.withValues(alpha: 0.26),
+                  width: 0.85,
                 ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.35),
-                    blurRadius: 32,
-                    offset: const Offset(0, 10),
-                  ),
-                ],
               ),
               padding: padding,
               child: child,

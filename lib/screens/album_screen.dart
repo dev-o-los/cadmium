@@ -867,18 +867,25 @@ class _AlbumScreenState extends ConsumerState<AlbumScreen> {
           // 2. Scrollable Album Content
           NotificationListener<ScrollNotification>(
             onNotification: _handleScrollNotification,
-            child: CustomScrollView(
-              controller: _scrollController,
-              physics: const AlwaysScrollableScrollPhysics(
-                parent: BouncingScrollPhysics(),
-              ),
-              slivers: [
-                // Top Spacing for Floating App Bar
-                SliverToBoxAdapter(
-                  child: SizedBox(
-                    height: MediaQuery.of(context).padding.top + 64,
-                  ),
+            child: RefreshIndicator(
+              color: Colors.white,
+              backgroundColor: AppColors.appleDarkSurface,
+              edgeOffset: MediaQuery.of(context).padding.top + 56,
+              displacement: 48.0,
+              strokeWidth: 2.4,
+              onRefresh: _loadAlbumDetails,
+              child: CustomScrollView(
+                controller: _scrollController,
+                physics: const AlwaysScrollableScrollPhysics(
+                  parent: BouncingScrollPhysics(),
                 ),
+                slivers: [
+                  // Top Spacing for Floating App Bar
+                  SliverToBoxAdapter(
+                    child: SizedBox(
+                      height: MediaQuery.of(context).padding.top + 52,
+                    ),
+                  ),
 
                 // Search Bar (if search is toggled on)
                 if (_isSearching)
@@ -989,22 +996,24 @@ class _AlbumScreenState extends ConsumerState<AlbumScreen> {
                             ),
                           ),
                         ),
-                        const SizedBox(height: 22),
+                        const SizedBox(height: 16),
 
-                        // Album Title
+                        // Album Title (single line, refined weight)
                         Text(
                           _album.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           textAlign: TextAlign.center,
                           style: const TextStyle(
                             color: Colors.white,
-                            fontSize: 26,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: -0.6,
+                            fontSize: 24,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: -0.5,
                           ),
                         ),
                         if (!isLikedMusic &&
                             cleanArtist.trim().isNotEmpty) ...[
-                          const SizedBox(height: 4),
+                          const SizedBox(height: 3),
 
                           // Artist Name
                           ApplePressable(
@@ -1015,21 +1024,23 @@ class _AlbumScreenState extends ConsumerState<AlbumScreen> {
                             child: Padding(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 10,
-                                vertical: 3,
+                                vertical: 2,
                               ),
                               child: Text(
                                 cleanArtist,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 textAlign: TextAlign.center,
                                 style: const TextStyle(
                                   color: Colors.white70,
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w500,
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w400,
                                 ),
                               ),
                             ),
                           ),
                         ],
-                        const SizedBox(height: 6),
+                        const SizedBox(height: 4),
 
                         // Album · Year · X Tracks · Y min (or shimmer while loading)
                         AnimatedSwitcher(
@@ -1060,7 +1071,7 @@ class _AlbumScreenState extends ConsumerState<AlbumScreen> {
                                   ),
                                 ),
                         ),
-                        const SizedBox(height: 22),
+                        const SizedBox(height: 16),
 
                         // Action Buttons Row: Shuffle, Play, Bookmark
                         Row(
@@ -1509,6 +1520,7 @@ class _AlbumScreenState extends ConsumerState<AlbumScreen> {
                     ),
                   ),
               ],
+            ),
             ),
           ),
 
