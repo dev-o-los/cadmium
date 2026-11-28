@@ -19,12 +19,10 @@ echo "=========================================="
 echo "Publishing Release: $TAG"
 echo "=========================================="
 
-# 1. Ensure latest release APK is built
+# 1. Build fresh release APK
 APK_SOURCE="build/app/outputs/flutter-apk/app-release.apk"
-if [ ! -f "$APK_SOURCE" ]; then
-  echo "Building release APK..."
-  flutter build apk --release
-fi
+echo "Building release APK..."
+flutter build apk --release --android-skip-build-dependency-validation --no-tree-shake-icons
 
 TARGET_APK="cadmium-${TAG}.apk"
 cp "$APK_SOURCE" "$TARGET_APK"
