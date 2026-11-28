@@ -15,6 +15,7 @@ import '../models/playlist_item.dart';
 import '../models/song_item.dart';
 import '../models/video_item.dart';
 import '../providers/home_data_provider.dart';
+import '../providers/library_provider.dart';
 import '../providers/player_provider.dart';
 import '../services/artwork_color_service.dart';
 import '../utils/playback_utils.dart';
@@ -1141,8 +1142,13 @@ class _HomeFeedScreenState extends ConsumerState<HomeFeedScreen> {
           child: _Snapping4ItemColumns(
             chunked: chunked,
             totalHeight: totalHeight,
-            rowBuilder: (ctx, song) =>
-                _build4ItemRow(ctx, ref, song, contextQueue: validSongs),
+            rowBuilder: (ctx, song) => _build4ItemRow(
+              ctx,
+              ref,
+              song,
+              contextQueue: validSongs,
+              playingFrom: title,
+            ),
           ),
         ),
       ],
@@ -1154,6 +1160,7 @@ class _HomeFeedScreenState extends ConsumerState<HomeFeedScreen> {
     WidgetRef ref,
     SongItem song, {
     List<SongItem>? contextQueue,
+    String? playingFrom,
   }) {
     final currentSong = ref.watch(playerProvider.select((s) => s.currentSong));
     final isPlaying = ref.watch(playerProvider.select((s) => s.isPlaying));
@@ -1182,6 +1189,7 @@ class _HomeFeedScreenState extends ConsumerState<HomeFeedScreen> {
             contextQueue: queue,
             initialHistory: history,
             originalTracklist: contextQueue,
+            playingFrom: playingFrom,
             forceReload: true,
           );
         },
@@ -1263,16 +1271,18 @@ class _HomeFeedScreenState extends ConsumerState<HomeFeedScreen> {
               ),
 
               // 3-dots Menu Icon at the very end
-              IconButton(
-                icon: const AnimatedCupertinoIcon(
-                  icon: CupertinoIcons.ellipsis_vertical,
-                  color: AppColors.appleSecondaryText,
-                  size: 18,
+              Builder(
+                builder: (btnCtx) => IconButton(
+                  icon: const AnimatedCupertinoIcon(
+                    icon: CupertinoIcons.ellipsis_vertical,
+                    color: AppColors.appleSecondaryText,
+                    size: 18,
+                  ),
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(minWidth: 24, minHeight: 40),
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () => showTrackOptionsModal(btnCtx, ref, song),
                 ),
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 24, minHeight: 40),
-                visualDensity: VisualDensity.compact,
-                onPressed: () => showTrackOptionsModal(context, ref, song),
               ),
             ],
           ),
@@ -1625,25 +1635,7 @@ class _HomeFeedScreenState extends ConsumerState<HomeFeedScreen> {
                           child: ClipRRect(
                             borderRadius: BorderRadius.circular(14),
                             child: item.isLikedMusic
-                                ? Container(
-                                    decoration: const BoxDecoration(
-                                      gradient: LinearGradient(
-                                        begin: Alignment.topLeft,
-                                        end: Alignment.bottomRight,
-                                        colors: [
-                                          Color(0xFF6B21A8),
-                                          Color(0xFFEC4899),
-                                        ],
-                                      ),
-                                    ),
-                                    child: const Center(
-                                      child: Icon(
-                                        CupertinoIcons.hand_thumbsup_fill,
-                                        color: Colors.white,
-                                        size: 44,
-                                      ),
-                                    ),
-                                  )
+                                ? _buildHomeLikedMusicCover(ref, cardWidth, item.imageUrl)
                                 : item.album != null
                                 ? DynamicAlbumArtwork(
                                     album: item.album!,
@@ -2172,6 +2164,113 @@ class _HomeFeedScreenState extends ConsumerState<HomeFeedScreen> {
                 ),
               );
             },
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildHomeLikedMusicCover(
+    WidgetRef ref,
+    double size,
+    String? fallbackUrl,
+  ) {
+    final ytLikes =
+        ref.watch(youtubeLikedSongsProvider).asData?.value ??
+        ref.watch(youtubeLikedSongsProvider).value ??
+        [];
+    final thumbs = ytLikes
+        .map((s) => s.thumbnailUrl)
+        .where((t) => t != null && t.isNotEmpty)
+        .cast<String>()
+        .take(4)
+        .toList();
+
+    const officialLikedUrl =
+        'https://www.gstatic.com/youtube/media/ytm/images/pbg/liked-songs-delhi-576.png';
+
+    Widget cover;
+    if (thumbs.length >= 4) {
+      final half = size / 2;
+      cover = SizedBox(
+        width: size,
+        height: size,
+        child: Column(
+          children: [
+            Row(
+              children: [
+                WavifyCachedImage(
+                  imageUrl: thumbs[0],
+                  width: half,
+                  height: half,
+                  fit: BoxFit.cover,
+                ),
+                WavifyCachedImage(
+                  imageUrl: thumbs[1],
+                  width: half,
+                  height: half,
+                  fit: BoxFit.cover,
+                ),
+              ],
+            ),
+            Row(
+              children: [
+                WavifyCachedImage(
+                  imageUrl: thumbs[2],
+                  width: half,
+                  height: half,
+                  fit: BoxFit.cover,
+                ),
+                WavifyCachedImage(
+                  imageUrl: thumbs[3],
+                  width: half,
+                  height: half,
+                  fit: BoxFit.cover,
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+    } else {
+      final url = (fallbackUrl != null && fallbackUrl.isNotEmpty)
+          ? fallbackUrl
+          : (thumbs.isNotEmpty ? thumbs.first : officialLikedUrl);
+      cover = WavifyCachedImage(
+        imageUrl: url,
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        errorWidget: WavifyCachedImage(
+          imageUrl: officialLikedUrl,
+          width: size,
+          height: size,
+          fit: BoxFit.cover,
+          errorWidget: _fallbackSquareArt(
+            size: size,
+            icon: CupertinoIcons.heart_fill,
+          ),
+        ),
+      );
+    }
+
+    return Stack(
+      children: [
+        cover,
+        Positioned(
+          top: 8,
+          right: 8,
+          child: Container(
+            padding: const EdgeInsets.all(5),
+            decoration: BoxDecoration(
+              color: Colors.black.withValues(alpha: 0.65),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              CupertinoIcons.heart_fill,
+              color: Colors.white,
+              size: 14,
+            ),
           ),
         ),
       ],

@@ -30,7 +30,7 @@ void main() {
   });
 
   group('Home Feed & Recents Enhancements Tests', () {
-    test('Playing a song immediately moves it to index 0 in recentlyPlayed', () {
+    test('Playing a song does not immediately reorder recentlyPlayed until committed', () {
       final container = ProviderContainer();
       addTearDown(container.dispose);
 
@@ -41,25 +41,34 @@ void main() {
       final notifier = container.read(playerProvider.notifier);
 
       notifier.playSong(songA);
+      expect(container.read(playerProvider).recentlyPlayed, isEmpty);
+
+      notifier.commitSongToRecents(songA);
       expect(container.read(playerProvider).recentlyPlayed.first.id, equals('s_a'));
 
       notifier.playSong(songB);
+      // Order stays stable until committed
+      expect(container.read(playerProvider).recentlyPlayed.first.id, equals('s_a'));
+
+      notifier.commitSongToRecents(songB);
       expect(container.read(playerProvider).recentlyPlayed.first.id, equals('s_b'));
       expect(container.read(playerProvider).recentlyPlayed[1].id, equals('s_a'));
 
-      // Replaying songA should immediately bring it back to index 0 without duplicating
+      // Replaying and committing songA brings it back to index 0 without duplicating
       notifier.playSong(songA, forceReload: true);
+      notifier.commitSongToRecents(songA);
       expect(container.read(playerProvider).recentlyPlayed.first.id, equals('s_a'));
       expect(container.read(playerProvider).recentlyPlayed[1].id, equals('s_b'));
       expect(container.read(playerProvider).recentlyPlayed.length, equals(2));
 
       notifier.playSong(songC);
+      notifier.commitSongToRecents(songC);
       expect(container.read(playerProvider).recentlyPlayed.first.id, equals('s_c'));
       expect(container.read(playerProvider).recentlyPlayed[1].id, equals('s_a'));
       expect(container.read(playerProvider).recentlyPlayed[2].id, equals('s_b'));
     });
 
-    testWidgets('Recents on Home screen immediately updates with the played song at top',
+    testWidgets('Recents on Home screen preserves order on play and updates once committed',
         (WidgetTester tester) async {
       tester.view.physicalSize = const Size(800, 1400);
       tester.view.devicePixelRatio = 1.0;
@@ -85,12 +94,17 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
-      // Play a song via PlayerNotifier
+      // Play a song via PlayerNotifier — Recents should not jump immediately
       container.read(playerProvider.notifier).playSong(newlyPlayed);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 350));
+      expect(container.read(playerProvider).recentlyPlayed, isEmpty);
 
-      // The newly played song must immediately appear in the UI
+      // Once committed after playback settles, it appears in Recents UI
+      container.read(playerProvider.notifier).commitSongToRecents(newlyPlayed);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+
       expect(find.text('Freshly Listened'), findsWidgets);
       expect(find.text('Fresh Artist'), findsWidgets);
     });

@@ -50,7 +50,7 @@ void main() {
       type: 'Single',
     ),
     topSongs: [
-      SongItem(id: 's1', title: 'Hell Yeah', artist: 'SoFaygo, Ken Carson'),
+      SongItem(id: 's1', title: 'Hell Yeah', artist: 'SoFaygo, Ken Carson', isExplicit: true),
       SongItem(id: 's2', title: 'Everyday', artist: 'SoFaygo'),
       SongItem(id: 's3', title: 'CONTEST', artist: 'Travis Scott, SoFaygo'),
       SongItem(id: 's4', title: 'MP5', artist: 'Trippie Redd, SoFaygo'),

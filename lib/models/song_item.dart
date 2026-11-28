@@ -111,6 +111,33 @@ class SongItem {
   /// Clean, sanitized title
   String get cleanTitle => sanitizeTitle(title, artist);
 
+  /// Returns true if [raw] is a meaningful album/collection name and not a
+  /// YouTube Music view/play count (e.g. "2M plays", "16M plays", "500K views")
+  /// or generic noise ("Song", "Video", "3:45").
+  static bool isValidAlbumName(String? raw) {
+    if (raw == null) return false;
+    final clean = raw.trim();
+    if (clean.isEmpty) return false;
+    final lower = clean.toLowerCase();
+    if (lower == 'song' ||
+        lower == 'video' ||
+        lower == 'unknown album' ||
+        lower == 'unknown') {
+      return false;
+    }
+    if (RegExp(
+      r'^[\d.,]+\s*[kmb]?\s*(plays?|views?|streams?|listeners?|subscribers?|likes?)$',
+      caseSensitive: false,
+    ).hasMatch(clean)) {
+      return false;
+    }
+    if (RegExp(r'^\d+:\d+$').hasMatch(clean)) return false;
+    return true;
+  }
+
+  /// Returns [album] if it is a valid album name (excluding play/view counts), or null.
+  String? get cleanAlbum => isValidAlbumName(album) ? album!.trim() : null;
+
   /// Formats duration seconds into mm:ss format.
   String get formattedDuration {
     if (durationSeconds == null || durationSeconds! <= 0) return '';

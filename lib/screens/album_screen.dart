@@ -303,11 +303,12 @@ class _AlbumScreenState extends ConsumerState<AlbumScreen> {
         _updateBackgroundColor();
       }
 
-      // Pre-cache metrics and streams for the first 3 tracks of the album
+      // Pre-cache metrics, artwork, and audio streams for the first 3 tracks of the album
       if (details.tracks.isNotEmpty) {
         SongMetricsCacheService.instance.precacheTracks(
           details.tracks.take(3).toList(),
           musicService,
+          cacheAudio: true,
         );
       }
 
@@ -363,91 +364,97 @@ class _AlbumScreenState extends ConsumerState<AlbumScreen> {
   }
 
   void _showSortOptions() {
-    showAppleGlassBottomSheet(
+    showAppleFrostedDialog(
       context: context,
-      builder: (modalCtx) {
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Padding(
-              padding: EdgeInsets.only(bottom: 14),
-              child: Text(
-                'Sort Tracks',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 17,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: -0.3,
+      alignment: Alignment.topRight,
+      padding: const EdgeInsets.fromLTRB(16, 62, 16, 16),
+      child: AppleFrostedDialogCard(
+        maxWidth: 280,
+        padding: const EdgeInsets.fromLTRB(14, 16, 14, 14),
+        child: Builder(
+          builder: (modalCtx) => Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Padding(
+                padding: EdgeInsets.only(bottom: 12),
+                child: Text(
+                  'Sort Tracks',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: -0.3,
+                  ),
                 ),
               ),
-            ),
-            const AppleSheetDivider(indent: 0, endIndent: 0),
-            const SizedBox(height: 4),
-            AppleSheetGroup(
-              children: [
-                AppleSheetActionTile(
-                  icon: CupertinoIcons.list_number,
-                  title: 'Album Order (Original)',
-                  trailing: _sortBy == 'default'
-                      ? const Icon(
-                          CupertinoIcons.checkmark,
-                          color: Colors.white,
-                          size: 20,
-                        )
-                      : null,
-                  onTap: () {
-                    Navigator.pop(modalCtx);
-                    setState(() {
-                      _sortBy = 'default';
-                      _filteredTracks = _applySort(_filteredTracks);
-                    });
-                  },
-                ),
-                const AppleSheetDivider(),
-                AppleSheetActionTile(
-                  icon: CupertinoIcons.textformat_abc,
-                  title: 'Title (A to Z)',
-                  trailing: _sortBy == 'title'
-                      ? const Icon(
-                          CupertinoIcons.checkmark,
-                          color: Colors.white,
-                          size: 20,
-                        )
-                      : null,
-                  onTap: () {
-                    Navigator.pop(modalCtx);
-                    setState(() {
-                      _sortBy = 'title';
-                      _filteredTracks = _applySort(_filteredTracks);
-                    });
-                  },
-                ),
-                const AppleSheetDivider(),
-                AppleSheetActionTile(
-                  icon: CupertinoIcons.time,
-                  title: 'Duration (Longest First)',
-                  trailing: _sortBy == 'duration'
-                      ? const Icon(
-                          CupertinoIcons.checkmark,
-                          color: Colors.white,
-                          size: 20,
-                        )
-                      : null,
-                  onTap: () {
-                    Navigator.pop(modalCtx);
-                    setState(() {
-                      _sortBy = 'duration';
-                      _filteredTracks = _applySort(_filteredTracks);
-                    });
-                  },
-                ),
-              ],
-            ),
-          ],
-        );
-      },
+              const AppleSheetDivider(indent: 0, endIndent: 0),
+              const SizedBox(height: 4),
+              AppleSheetGroup(
+                children: [
+                  AppleSheetActionTile(
+                    icon: CupertinoIcons.list_number,
+                    title: 'Album Order (Original)',
+                    trailing: _sortBy == 'default'
+                        ? const Icon(
+                            CupertinoIcons.checkmark,
+                            color: Colors.white,
+                            size: 20,
+                          )
+                        : null,
+                    onTap: () {
+                      Navigator.pop(modalCtx);
+                      setState(() {
+                        _sortBy = 'default';
+                        _filteredTracks = _applySort(_filteredTracks);
+                      });
+                    },
+                  ),
+                  const AppleSheetDivider(),
+                  AppleSheetActionTile(
+                    icon: CupertinoIcons.textformat_abc,
+                    title: 'Title (A to Z)',
+                    trailing: _sortBy == 'title'
+                        ? const Icon(
+                            CupertinoIcons.checkmark,
+                            color: Colors.white,
+                            size: 20,
+                          )
+                        : null,
+                    onTap: () {
+                      Navigator.pop(modalCtx);
+                      setState(() {
+                        _sortBy = 'title';
+                        _filteredTracks = _applySort(_filteredTracks);
+                      });
+                    },
+                  ),
+                  const AppleSheetDivider(),
+                  AppleSheetActionTile(
+                    icon: CupertinoIcons.time,
+                    title: 'Duration (Longest First)',
+                    trailing: _sortBy == 'duration'
+                        ? const Icon(
+                            CupertinoIcons.checkmark,
+                            color: Colors.white,
+                            size: 20,
+                          )
+                        : null,
+                    onTap: () {
+                      Navigator.pop(modalCtx);
+                      setState(() {
+                        _sortBy = 'duration';
+                        _filteredTracks = _applySort(_filteredTracks);
+                      });
+                    },
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -463,13 +470,18 @@ class _AlbumScreenState extends ConsumerState<AlbumScreen> {
         _album.title.toLowerCase() == 'liked music' ||
         _album.artist.toLowerCase() == 'youtube music';
 
-    showAppleGlassBottomSheet(
+    showAppleFrostedDialog(
       context: context,
-      builder: (modalCtx) {
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
+      alignment: Alignment.topRight,
+      padding: const EdgeInsets.fromLTRB(16, 62, 16, 16),
+      child: AppleFrostedDialogCard(
+        maxWidth: 300,
+        padding: const EdgeInsets.fromLTRB(14, 16, 14, 14),
+        child: Builder(
+          builder: (modalCtx) => Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
             // Album Header
             Padding(
               padding: const EdgeInsets.only(bottom: 14, left: 2, right: 2),
@@ -615,8 +627,9 @@ class _AlbumScreenState extends ConsumerState<AlbumScreen> {
               ],
             ),
           ],
-        );
-      },
+        ),
+        ),
+      ),
     );
   }
 
@@ -642,6 +655,7 @@ class _AlbumScreenState extends ConsumerState<AlbumScreen> {
         contextQueue: queue,
         initialHistory: const [],
         originalTracklist: _allTracks,
+        playingFrom: _album.title,
         autoOpenPlayer: true,
         forceReload: true,
       );
@@ -658,6 +672,7 @@ class _AlbumScreenState extends ConsumerState<AlbumScreen> {
         context,
         ref,
         placeholder,
+        playingFrom: _album.title,
         autoOpenPlayer: true,
         forceReload: true,
       );
@@ -689,6 +704,7 @@ class _AlbumScreenState extends ConsumerState<AlbumScreen> {
       contextQueue: queue,
       initialHistory: history,
       originalTracklist: _allTracks,
+      playingFrom: _album.title,
       forceReload: true,
     );
   }
@@ -752,6 +768,36 @@ class _AlbumScreenState extends ConsumerState<AlbumScreen> {
         _album.id == 'liked_music' ||
         _album.title.toLowerCase() == 'liked music' ||
         _album.artist.toLowerCase() == 'youtube music';
+
+    if (isLikedMusic) {
+      ref.listen<AsyncValue<List<SongItem>>>(youtubeLikedSongsProvider, (_, next) {
+        final ytLikes = next.asData?.value ?? next.value;
+        if (ytLikes != null && ytLikes.isNotEmpty && mounted) {
+          final localFavs = ref.read(favoritesProvider);
+          final Map<String, SongItem> map = {};
+          for (final t in ytLikes) {
+            map[t.id] = t;
+          }
+          for (final t in localFavs) {
+            map[t.id] = t;
+          }
+          final merged = map.values.toList();
+          if (merged.length != _allTracks.length) {
+            final hydrated = _applyCachedDurations(merged);
+            final totalSec = hydrated.fold<int>(
+              0,
+              (sum, t) => sum + (t.durationSeconds ?? 0),
+            );
+            setState(() {
+              _allTracks = hydrated;
+              _filteredTracks = _applySort(hydrated);
+              _totalDurationSeconds = totalSec;
+              _album = _album.copyWith(trackCount: hydrated.length);
+            });
+          }
+        }
+      });
+    }
 
     final totalDurationStr = _formatTotalDuration();
     final yearStr = _album.year ?? 2022;
@@ -910,9 +956,9 @@ class _AlbumScreenState extends ConsumerState<AlbumScreen> {
                               borderRadius: BorderRadius.circular(20),
                               boxShadow: [
                                 BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.65),
-                                  blurRadius: 32,
-                                  offset: const Offset(0, 16),
+                                  color: Colors.black.withValues(alpha: 0.30),
+                                  blurRadius: 20,
+                                  offset: const Offset(0, 8),
                                 ),
                               ],
                             ),
@@ -1504,20 +1550,24 @@ class _AlbumScreenState extends ConsumerState<AlbumScreen> {
                       shape: GlassIconButtonShape.circle,
                       useOwnLayer: true,
                       settings: const LiquidGlassSettings(
-                        glassColor: Color(0x18FFFFFF),
-                        thickness: 28,
-                        blur: 24,
-                        refractiveIndex: 1.25,
-                        lightIntensity: 0.75,
+                        glassColor: Color(0x28FFFFFF),
+                        thickness: 32,
+                        blur: 10.0,
+                        frost: 0.14,
+                        refractiveIndex: 1.24,
+                        lensModel: GlassLensModel.paraxial,
+                        lightIntensity: 1.4,
                         specularSharpness: GlassSpecularSharpness.sharp,
-                        fresnelStrength: 1.30,
+                        fresnelStrength: 1.25,
                         rimLight: 0.45,
-                        ambientStrength: 0.12,
-                        chromaticAberration: 0.015,
+                        ambientStrength: 0.8,
+                        ambientRim: 0.25,
+                        saturation: 1.15,
+                        chromaticAberration: 0.35,
                       ),
                     ),
 
-                    // Right Pill Action Dock (Search, Sort, 3-dots) in Liquid Glass (Matching size)
+                    // Right Pill Action Dock (Search, Sort, 3-dots) in Liquid Glass
                     GlassButtonGroup.icons(
                       borderRadius: 22,
                       useOwnLayer: true,
@@ -1527,16 +1577,20 @@ class _AlbumScreenState extends ConsumerState<AlbumScreen> {
                         vertical: 11,
                       ),
                       settings: const LiquidGlassSettings(
-                        glassColor: Color(0x18FFFFFF),
-                        thickness: 28,
-                        blur: 24,
-                        refractiveIndex: 1.25,
-                        lightIntensity: 0.75,
+                        glassColor: Color(0x28FFFFFF),
+                        thickness: 32,
+                        blur: 10.0,
+                        frost: 0.14,
+                        refractiveIndex: 1.24,
+                        lensModel: GlassLensModel.paraxial,
+                        lightIntensity: 1.4,
                         specularSharpness: GlassSpecularSharpness.sharp,
-                        fresnelStrength: 1.30,
+                        fresnelStrength: 1.25,
                         rimLight: 0.45,
-                        ambientStrength: 0.12,
-                        chromaticAberration: 0.015,
+                        ambientStrength: 0.8,
+                        ambientRim: 0.25,
+                        saturation: 1.15,
+                        chromaticAberration: 0.35,
                       ),
                       items: [
                         GlassButtonGroupItem(

@@ -1,11 +1,13 @@
 // ignore_for_file: experimental_member_use
 
 import 'dart:async';
+
 import 'package:audio_service/audio_service.dart';
 import 'package:audio_session/audio_session.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:just_audio/just_audio.dart';
+
 import '../models/audio_device_item.dart';
 import '../models/song_item.dart';
 import '../models/lyric_line.dart';
@@ -52,6 +54,7 @@ class PlayerStateModel {
   final List<AudioDeviceItem> availableAudioDevices;
   final Duration? sleepTimerDuration;
   final DateTime? sleepTimerEndTime;
+  final String? playingFrom;
 
   const PlayerStateModel({
     this.currentSong,
@@ -98,10 +101,13 @@ class PlayerStateModel {
     ],
     this.sleepTimerDuration,
     this.sleepTimerEndTime,
+    this.playingFrom,
   });
 
   /// Whether the player is actively resolving stream or buffering before audio starts.
-  bool get isLoading => isPlaying && (isResolvingStream || (isBuffering && position == Duration.zero));
+  bool get isLoading =>
+      isPlaying &&
+      (isResolvingStream || (isBuffering && position == Duration.zero));
 
   PlayerStateModel copyWith({
     SongItem? currentSong,
@@ -141,6 +147,8 @@ class PlayerStateModel {
     Duration? sleepTimerDuration,
     DateTime? sleepTimerEndTime,
     bool clearSleepTimer = false,
+    String? playingFrom,
+    bool clearPlayingFrom = false,
   }) {
     return PlayerStateModel(
       currentSong: currentSong ?? this.currentSong,
@@ -159,22 +167,40 @@ class PlayerStateModel {
       isAutoplay: isAutoplay ?? this.isAutoplay,
       isLoadingAutoplay: isLoadingAutoplay ?? this.isLoadingAutoplay,
       volume: volume ?? this.volume,
-      errorMessage: clearErrorMessage ? null : (errorMessage ?? this.errorMessage),
+      errorMessage: clearErrorMessage
+          ? null
+          : (errorMessage ?? this.errorMessage),
       lyrics: lyrics ?? this.lyrics,
       isLoadingLyrics: isLoadingLyrics ?? this.isLoadingLyrics,
       activeLyricIndex: activeLyricIndex ?? this.activeLyricIndex,
-      lyricsSource: clearLyricsSource ? null : (lyricsSource ?? this.lyricsSource),
-      lyricsSongwriters: clearLyricsSongwriters ? null : (lyricsSongwriters ?? this.lyricsSongwriters),
+      lyricsSource: clearLyricsSource
+          ? null
+          : (lyricsSource ?? this.lyricsSource),
+      lyricsSongwriters: clearLyricsSongwriters
+          ? null
+          : (lyricsSongwriters ?? this.lyricsSongwriters),
       hasWordSyncedLyrics: hasWordSyncedLyrics ?? this.hasWordSyncedLyrics,
-      selectedLyricsProvider: selectedLyricsProvider ?? this.selectedLyricsProvider,
-      availableLyricsProviders: availableLyricsProviders ?? this.availableLyricsProviders,
-      animatedArtworkUrl: clearAnimatedArtwork ? null : (animatedArtworkUrl ?? this.animatedArtworkUrl),
-      animatedArtworkHeaders: clearAnimatedArtwork ? null : (animatedArtworkHeaders ?? this.animatedArtworkHeaders),
+      selectedLyricsProvider:
+          selectedLyricsProvider ?? this.selectedLyricsProvider,
+      availableLyricsProviders:
+          availableLyricsProviders ?? this.availableLyricsProviders,
+      animatedArtworkUrl: clearAnimatedArtwork
+          ? null
+          : (animatedArtworkUrl ?? this.animatedArtworkUrl),
+      animatedArtworkHeaders: clearAnimatedArtwork
+          ? null
+          : (animatedArtworkHeaders ?? this.animatedArtworkHeaders),
       connectedDevice: connectedDevice ?? this.connectedDevice,
       selectedDeviceId: selectedDeviceId ?? this.selectedDeviceId,
-      availableAudioDevices: availableAudioDevices ?? this.availableAudioDevices,
-      sleepTimerDuration: clearSleepTimer ? null : (sleepTimerDuration ?? this.sleepTimerDuration),
-      sleepTimerEndTime: clearSleepTimer ? null : (sleepTimerEndTime ?? this.sleepTimerEndTime),
+      availableAudioDevices:
+          availableAudioDevices ?? this.availableAudioDevices,
+      sleepTimerDuration: clearSleepTimer
+          ? null
+          : (sleepTimerDuration ?? this.sleepTimerDuration),
+      sleepTimerEndTime: clearSleepTimer
+          ? null
+          : (sleepTimerEndTime ?? this.sleepTimerEndTime),
+      playingFrom: clearPlayingFrom ? null : (playingFrom ?? this.playingFrom),
     );
   }
 }
@@ -205,10 +231,11 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
   // Start at -1000 so the very first position event always passes through.
   int _lastPositionEmitMs = -1000;
   int _lastSavedPositionSec = -1;
+  String? _recentCommittedSongId;
 
   PlayerNotifier(this._ref)
-      : _audioHandler = _ref.read(cadmiumAudioHandlerProvider),
-        super(_buildInitialState()) {
+    : _audioHandler = _ref.read(cadmiumAudioHandlerProvider),
+      super(_buildInitialState()) {
     _audioHandler.onSkipNext = () => skipNext();
     _audioHandler.onSkipPrevious = () => skipPrevious();
     _audioHandler.onPlay = () => play();
@@ -247,9 +274,15 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
     final cachedQueue = PlayerHistoryCacheService.instance.lastQueue;
     final cachedPositionMs = PlayerHistoryCacheService.instance.lastPositionMs;
 
-    final initialDuration = (cachedSong != null && cachedSong.durationSeconds != null && cachedSong.durationSeconds! > 0)
+    final initialDuration =
+        (cachedSong != null &&
+            cachedSong.durationSeconds != null &&
+            cachedSong.durationSeconds! > 0)
         ? Duration(seconds: cachedSong.durationSeconds!)
-        : (cachedSong != null ? (SongMetricsCacheService.instance.getDuration(cachedSong.id) ?? Duration.zero) : Duration.zero);
+        : (cachedSong != null
+              ? (SongMetricsCacheService.instance.getDuration(cachedSong.id) ??
+                    Duration.zero)
+              : Duration.zero);
 
     return PlayerStateModel(
       currentSong: cachedSong,
@@ -277,22 +310,32 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
     if (state.currentSong == null) {
       final cachedSong = PlayerHistoryCacheService.instance.lastPlayedSong;
       if (cachedSong != null) {
-        final initialDuration = (cachedSong.durationSeconds != null && cachedSong.durationSeconds! > 0)
+        final initialDuration =
+            (cachedSong.durationSeconds != null &&
+                cachedSong.durationSeconds! > 0)
             ? Duration(seconds: cachedSong.durationSeconds!)
-            : (SongMetricsCacheService.instance.getDuration(cachedSong.id) ?? Duration.zero);
+            : (SongMetricsCacheService.instance.getDuration(cachedSong.id) ??
+                  Duration.zero);
 
         state = state.copyWith(
           currentSong: cachedSong,
           duration: initialDuration,
-          position: Duration(milliseconds: PlayerHistoryCacheService.instance.lastPositionMs),
-          recentlyPlayed: cachedHistory.isNotEmpty ? cachedHistory : state.recentlyPlayed,
+          position: Duration(
+            milliseconds: PlayerHistoryCacheService.instance.lastPositionMs,
+          ),
+          recentlyPlayed: cachedHistory.isNotEmpty
+              ? cachedHistory
+              : state.recentlyPlayed,
           queue: cachedQueue.isNotEmpty ? cachedQueue : state.queue,
           isPlaying: false,
           isBuffering: false,
           isResolvingStream: false,
         );
 
-        final cachedArt = ArtworkCacheService.instance.getCachedRoundedArtworkFile(cachedSong.id) ??
+        final cachedArt =
+            ArtworkCacheService.instance.getCachedRoundedArtworkFile(
+              cachedSong.id,
+            ) ??
             ArtworkCacheService.instance.getCachedArtworkFile(cachedSong.id);
         _audioHandler.updateCurrentSong(
           cachedSong,
@@ -300,7 +343,9 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
           localArtworkPath: cachedArt?.path,
         );
 
-        unawaited(ArtworkCacheService.instance.getOrGenerateRoundedArtwork(cachedSong));
+        unawaited(
+          ArtworkCacheService.instance.getOrGenerateRoundedArtwork(cachedSong),
+        );
         unawaited(_resolveMasterArtwork(cachedSong));
       }
     }
@@ -312,18 +357,23 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
     _playerStateSub = _audioPlayer.playerStateStream.listen((playerState) {
       final isPlaying = playerState.playing;
       final processing = playerState.processingState;
-      final isBuffering = processing == ProcessingState.buffering ||
+      final isBuffering =
+          processing == ProcessingState.buffering ||
           processing == ProcessingState.loading;
 
       if (processing == ProcessingState.completed) {
         // Guard against premature stream EOF (e.g. network blip or socket dropped mid-song)
         final currentPos = _audioPlayer.position;
         final totalDur = state.duration;
-        final isNearEnd = totalDur > Duration.zero && currentPos >= totalDur - const Duration(seconds: 4);
+        final isNearEnd =
+            totalDur > Duration.zero &&
+            currentPos >= totalDur - const Duration(seconds: 4);
 
         if (!isNearEnd && totalDur > const Duration(seconds: 15)) {
           // Playback cut off prematurely! Keep it playing by recovering stream:
-          debugPrint('Premature stream EOF detected at $currentPos / $totalDur. Auto-recovering...');
+          debugPrint(
+            'Premature stream EOF detected at $currentPos / $totalDur. Auto-recovering...',
+          );
           _recoverAndResumePlayback(currentPos);
           return;
         }
@@ -339,9 +389,7 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
 
       // While actively resolving a stream, keep optimistic isPlaying state
       if (state.isResolvingStream) {
-        state = state.copyWith(
-          isBuffering: isBuffering,
-        );
+        state = state.copyWith(isBuffering: isBuffering);
         return;
       }
 
@@ -357,17 +405,11 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
 
       // When audio idles while we are NOT resolving a stream, the player stopped
       if (processing == ProcessingState.idle) {
-        state = state.copyWith(
-          isPlaying: false,
-          isBuffering: false,
-        );
+        state = state.copyWith(isPlaying: false, isBuffering: false);
         return;
       }
 
-      state = state.copyWith(
-        isPlaying: isPlaying,
-        isBuffering: isBuffering,
-      );
+      state = state.copyWith(isPlaying: isPlaying, isBuffering: isBuffering);
     });
 
     _positionSub = _audioPlayer.positionStream.listen((pos) {
@@ -376,12 +418,16 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
         return;
       }
 
-      final newLyricIdx = LyricsService.computeActiveLyricIndex(pos.inMilliseconds, state.lyrics);
+      final newLyricIdx = LyricsService.computeActiveLyricIndex(
+        pos.inMilliseconds,
+        state.lyrics,
+      );
       final bool lyricChanged = newLyricIdx != state.activeLyricIndex;
 
       // Once playback position advances, audio is unequivocally playing out of speakers:
       // clear any residual loading or resolving states immediately!
-      if (pos > Duration.zero && (state.isResolvingStream || state.isBuffering)) {
+      if (pos > Duration.zero &&
+          (state.isResolvingStream || state.isBuffering)) {
         state = state.copyWith(
           position: pos,
           activeLyricIndex: newLyricIdx,
@@ -401,15 +447,23 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
       if (!lyricChanged && !throttleExpired) return;
 
       _lastPositionEmitMs = nowMs;
-      state = state.copyWith(
-        position: pos,
-        activeLyricIndex: newLyricIdx,
-      );
+      state = state.copyWith(position: pos, activeLyricIndex: newLyricIdx);
 
       // Persist playback position periodically (every 5 seconds)
       if ((pos.inSeconds - _lastSavedPositionSec).abs() >= 5) {
         _lastSavedPositionSec = pos.inSeconds;
-        unawaited(PlayerHistoryCacheService.instance.savePosition(pos.inMilliseconds));
+        unawaited(
+          PlayerHistoryCacheService.instance.savePosition(pos.inMilliseconds),
+        );
+      }
+
+      // Commit to Recents only after 12s of playback so tapping/sliding in Recents
+      // never disturbs the visible order mid-interaction.
+      final activeSong = state.currentSong;
+      if (pos.inSeconds >= 12 &&
+          activeSong != null &&
+          _recentCommittedSongId != activeSong.id) {
+        commitSongToRecents(activeSong);
       }
     });
 
@@ -419,7 +473,9 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
         _audioHandler.updateDuration(dur);
         final songId = state.currentSong?.id;
         if (songId != null && songId.isNotEmpty) {
-          unawaited(SongMetricsCacheService.instance.setDuration(songId, dur.inSeconds));
+          unawaited(
+            SongMetricsCacheService.instance.setDuration(songId, dur.inSeconds),
+          );
         }
       }
     });
@@ -471,7 +527,10 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
     try {
       final musicService = _ref.read(musicServiceProvider);
       musicService.invalidateStream(song.id);
-      final streamInfo = await musicService.resolveAudioStream(song.id, forceRefresh: true);
+      final streamInfo = await musicService.resolveAudioStream(
+        song.id,
+        forceRefresh: true,
+      );
 
       final audioSource = await AudioCacheService.instance.createAudioSource(
         song.id,
@@ -508,9 +567,11 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
   /// Optimistically primes the player UI with song metadata (e.g. from an album or single)
   /// so that the full player screen opens immediately while the audio stream resolves.
   void prepareSong(SongItem song) {
-    final initialDuration = (song.durationSeconds != null && song.durationSeconds! > 0)
+    final initialDuration =
+        (song.durationSeconds != null && song.durationSeconds! > 0)
         ? Duration(seconds: song.durationSeconds!)
-        : (SongMetricsCacheService.instance.getDuration(song.id) ?? Duration.zero);
+        : (SongMetricsCacheService.instance.getDuration(song.id) ??
+              Duration.zero);
 
     state = state.copyWith(
       currentSong: song,
@@ -530,12 +591,43 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
     // Keep native just_audio loop mode synced:
     // Only LoopMode.one loops the single track natively;
     // LoopMode.all and LoopMode.off must allow ProcessingState.completed so queue advances!
-    unawaited(_audioPlayer.setLoopMode(state.loopMode == LoopMode.one ? LoopMode.one : LoopMode.off));
+    unawaited(
+      _audioPlayer.setLoopMode(
+        state.loopMode == LoopMode.one ? LoopMode.one : LoopMode.off,
+      ),
+    );
     ArtworkCacheService.instance.recordSongPlay(song);
     _fetchLyrics(song);
     _fetchAnimatedArtwork(song);
     _resolveMasterArtwork(song);
     refreshAudioDevices();
+  }
+
+  /// Commits [song] to the top of [recentlyPlayed] and persists playback history.
+  /// Called automatically after 12s of playback so tapping or sliding
+  /// through Recents doesn't immediately shuffle the list order mid-interaction.
+  @visibleForTesting
+  void commitSongToRecents(SongItem song) {
+    if (!mounted) return;
+    _recentCommittedSongId = song.id;
+    if (state.recentlyPlayed.isNotEmpty &&
+        state.recentlyPlayed.first.id == song.id) {
+      return;
+    }
+    final updated = List<SongItem>.from(state.recentlyPlayed);
+    updated.removeWhere((s) => s.id == song.id);
+    updated.insert(0, song);
+    if (updated.length > 50) {
+      updated.removeLast();
+    }
+    state = state.copyWith(recentlyPlayed: updated);
+    unawaited(
+      PlayerHistoryCacheService.instance.saveLastPlayedSong(
+        song,
+        history: updated,
+        queue: state.queue,
+      ),
+    );
   }
 
   /// Selects and plays a song, automatically resolving its stream and fetching synced lyrics.
@@ -544,24 +636,13 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
     List<SongItem>? contextQueue,
     List<SongItem>? initialHistory,
     List<SongItem>? originalTracklist,
+    String? playingFrom,
     bool forceReload = false,
     bool preserveAutoplayQueue = false,
   }) async {
     // If user clicked the song currently loaded and not resolving:
     // If paused, immediately start playing. If already playing, continue playing.
     if (state.currentSong?.id == song.id && !forceReload) {
-      if (state.recentlyPlayed.isEmpty || state.recentlyPlayed.first.id != song.id) {
-        final reordered = List<SongItem>.from(state.recentlyPlayed);
-        reordered.removeWhere((s) => s.id == song.id);
-        reordered.insert(0, song);
-        if (reordered.length > 50) reordered.removeLast();
-        state = state.copyWith(recentlyPlayed: reordered);
-        unawaited(PlayerHistoryCacheService.instance.saveLastPlayedSong(
-          song,
-          history: reordered,
-          queue: state.queue,
-        ));
-      }
       if (_audioPlayer.audioSource != null && !state.isResolvingStream) {
         if (!state.isPlaying) {
           play();
@@ -582,18 +663,12 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
     _lastRecoveredSongId = null;
     _pendingSeekPosition = null;
     _seekGeneration++;
+    _recentCommittedSongId = null;
 
     // Immediately stop previous audio playback
     try {
       _audioPlayer.stop();
     } catch (_) {}
-
-    final updatedRecentlyPlayed = List<SongItem>.from(state.recentlyPlayed);
-    updatedRecentlyPlayed.removeWhere((s) => s.id == song.id);
-    updatedRecentlyPlayed.insert(0, song);
-    if (updatedRecentlyPlayed.length > 50) {
-      updatedRecentlyPlayed.removeLast();
-    }
 
     List<SongItem> updatedQueue = state.queue;
     if (contextQueue != null) {
@@ -617,9 +692,16 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
       updatedQueue = List<SongItem>.from(updatedQueue)..shuffle();
     }
 
-    final initialDuration = (song.durationSeconds != null && song.durationSeconds! > 0)
+    final initialDuration =
+        (song.durationSeconds != null && song.durationSeconds! > 0)
         ? Duration(seconds: song.durationSeconds!)
-        : (SongMetricsCacheService.instance.getDuration(song.id) ?? Duration.zero);
+        : (SongMetricsCacheService.instance.getDuration(song.id) ??
+              Duration.zero);
+
+    final resolvedPlayingFrom =
+        playingFrom ??
+        (contextQueue != null ? null : state.playingFrom) ??
+        song.cleanAlbum;
 
     // Immediately show new song in player bar and enter play mode
     state = state.copyWith(
@@ -627,32 +709,43 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
       animatedArtworkUrl: song.animatedArtworkUrl,
       clearAnimatedArtwork: song.animatedArtworkUrl == null,
       isResolvingStream: true,
-      isPlaying: true, // Optimistically show playing state to eliminate button lag
+      isPlaying:
+          true, // Optimistically show playing state to eliminate button lag
       isBuffering: true,
       clearErrorMessage: true,
-      recentlyPlayed: updatedRecentlyPlayed,
       queue: updatedQueue,
       history: updatedHistory,
       originalQueue: updatedOriginalQueue,
+      playingFrom: resolvedPlayingFrom,
+      clearPlayingFrom: resolvedPlayingFrom == null,
       lyrics: const [],
       isLoadingLyrics: true,
       activeLyricIndex: -1,
       position: Duration.zero,
       duration: initialDuration,
-      autoplayQueue: (state.isAutoplay && preserveAutoplayQueue) ? state.autoplayQueue : const [],
+      autoplayQueue: (state.isAutoplay && preserveAutoplayQueue)
+          ? state.autoplayQueue
+          : const [],
       isLoadingAutoplay: state.isAutoplay && !preserveAutoplayQueue,
     );
+
+    _audioHandler.setHasPrevious(updatedHistory.isNotEmpty);
 
     // Keep native just_audio loop mode synced:
     // Only LoopMode.one loops the single track natively;
     // LoopMode.all and LoopMode.off must allow ProcessingState.completed so queue advances!
-    unawaited(_audioPlayer.setLoopMode(state.loopMode == LoopMode.one ? LoopMode.one : LoopMode.off));
+    unawaited(
+      _audioPlayer.setLoopMode(
+        state.loopMode == LoopMode.one ? LoopMode.one : LoopMode.off,
+      ),
+    );
 
     // Request notification permission on Android 13+ (OnePlus, Samsung, Pixel) if needed
     unawaited(requestNotificationPermissionIfNeeded());
 
     // Immediately broadcast to system media notification & lock screen with active buffering state
-    final cachedArt = ArtworkCacheService.instance.getCachedRoundedArtworkFile(song.id) ??
+    final cachedArt =
+        ArtworkCacheService.instance.getCachedRoundedArtworkFile(song.id) ??
         ArtworkCacheService.instance.getCachedArtworkFile(song.id);
     _audioHandler.updateCurrentSong(
       song,
@@ -663,7 +756,9 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
 
     // Warm up / generate hardware-antialiased rounded artwork for Android notifications
     unawaited(
-      ArtworkCacheService.instance.getOrGenerateRoundedArtwork(song).then((file) {
+      ArtworkCacheService.instance.getOrGenerateRoundedArtwork(song).then((
+        file,
+      ) {
         if (file != null && state.currentSong?.id == song.id) {
           _audioHandler.updateArtworkPath(file.path);
         }
@@ -690,16 +785,20 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
     // Track play count and pre-cache high-res artwork for tracks heard repeatedly
     ArtworkCacheService.instance.recordSongPlay(song);
 
-    // Persist as last played song, queue, and history so the player constantly remembers
-    unawaited(PlayerHistoryCacheService.instance.saveLastPlayedSong(
-      song,
-      history: updatedRecentlyPlayed,
-      queue: updatedQueue,
-    ));
+    // Persist as last played song & queue (recentlyPlayed is updated after 12s by _scheduleRecentUpdate)
+    unawaited(
+      PlayerHistoryCacheService.instance.saveLastPlayedSong(
+        song,
+        history: state.recentlyPlayed,
+        queue: updatedQueue,
+      ),
+    );
 
     try {
       AudioSource audioSource;
-      final cachedAudio = AudioCacheService.instance.getCachedAudioFile(song.id);
+      final cachedAudio = AudioCacheService.instance.getCachedAudioFile(
+        song.id,
+      );
 
       if (cachedAudio != null) {
         // Fast-path: local cached audio file (instant 0ms playback!)
@@ -709,14 +808,19 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
         final streamInfo = await musicService.resolveAudioStream(song.id);
 
         // Guard: User might have skipped track while resolving stream
-        if (requestId != _currentStreamRequestId || state.currentSong?.id != song.id) {
+        if (requestId != _currentStreamRequestId ||
+            state.currentSong?.id != song.id) {
           if (requestId == _currentStreamRequestId) {
-            state = state.copyWith(isResolvingStream: false, isBuffering: false);
+            state = state.copyWith(
+              isResolvingStream: false,
+              isBuffering: false,
+            );
           }
           return;
         }
 
-        if (streamInfo.durationSeconds != null && streamInfo.durationSeconds! > 0) {
+        if (streamInfo.durationSeconds != null &&
+            streamInfo.durationSeconds! > 0) {
           if (state.duration == Duration.zero) {
             state = state.copyWith(
               duration: Duration(seconds: streamInfo.durationSeconds!),
@@ -746,7 +850,8 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
       if (!mounted) return;
 
       // Stream resolution is completed once audio source is loaded
-      if (requestId == _currentStreamRequestId && state.currentSong?.id == song.id) {
+      if (requestId == _currentStreamRequestId &&
+          state.currentSong?.id == song.id) {
         state = state.copyWith(isResolvingStream: false);
       }
 
@@ -754,11 +859,17 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
       if (playerDur != null && playerDur > Duration.zero) {
         state = state.copyWith(duration: playerDur);
         _audioHandler.updateDuration(playerDur);
-        unawaited(SongMetricsCacheService.instance.setDuration(song.id, playerDur.inSeconds));
+        unawaited(
+          SongMetricsCacheService.instance.setDuration(
+            song.id,
+            playerDur.inSeconds,
+          ),
+        );
       }
 
       // Guard: User might have skipped track while setting audio source
-      if (requestId != _currentStreamRequestId || state.currentSong?.id != song.id) {
+      if (requestId != _currentStreamRequestId ||
+          state.currentSong?.id != song.id) {
         if (requestId == _currentStreamRequestId && mounted) {
           state = state.copyWith(isResolvingStream: false, isBuffering: false);
         }
@@ -778,12 +889,14 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
       );
     } catch (e) {
       if (!mounted) return;
-      if (requestId == _currentStreamRequestId && state.currentSong?.id == song.id) {
+      if (requestId == _currentStreamRequestId &&
+          state.currentSong?.id == song.id) {
         state = state.copyWith(
           isResolvingStream: false,
           isPlaying: false,
           isBuffering: false,
-          errorMessage: 'Unable to stream "${song.title}": Restricted or unavailable.',
+          errorMessage:
+              'Unable to stream "${song.title}": Restricted or unavailable.',
         );
       }
     }
@@ -791,7 +904,9 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
 
   /// Changes the active lyrics provider and fetches or switches to the lyrics seamlessly.
   void setLyricsProvider(LyricsProviderType provider) {
-    if (state.selectedLyricsProvider == provider && state.lyrics.isNotEmpty) return;
+    if (state.selectedLyricsProvider == provider && state.lyrics.isNotEmpty) {
+      return;
+    }
     _lyricsRequestId++;
     final song = state.currentSong;
     if (song == null) {
@@ -805,13 +920,19 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
     final musicService = _ref.read(musicServiceProvider);
 
     // Instant switch if this provider's lyrics are already cached
-    final cached = musicService.lyricsService.getCachedLyrics(trackKey, provider);
+    final cached = musicService.lyricsService.getCachedLyrics(
+      trackKey,
+      provider,
+    );
     if (cached != null && cached.lines.isNotEmpty) {
       final linesWithGaps = LyricsService.withInstrumentalGaps(cached.lines);
       final currentMs = state.position.inMilliseconds > 0
           ? state.position.inMilliseconds
           : _audioPlayer.position.inMilliseconds;
-      final newActiveIdx = LyricsService.computeActiveLyricIndex(currentMs, linesWithGaps);
+      final newActiveIdx = LyricsService.computeActiveLyricIndex(
+        currentMs,
+        linesWithGaps,
+      );
       state = state.copyWith(
         selectedLyricsProvider: provider,
         lyrics: linesWithGaps,
@@ -837,7 +958,10 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
     _fetchLyrics(song, provider: provider);
   }
 
-  Future<void> _fetchLyrics(SongItem song, {LyricsProviderType? provider}) async {
+  Future<void> _fetchLyrics(
+    SongItem song, {
+    LyricsProviderType? provider,
+  }) async {
     final requestId = ++_lyricsRequestId;
     final cleanTitle = LyricsService.cleanTrackTitle(song.title);
     final cleanArtist = LyricsService.cleanArtistName(song.artist);
@@ -852,7 +976,10 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
 
       // Check if user requested a specific provider
       if (provider != null) {
-        state = state.copyWith(isLoadingLyrics: true, selectedLyricsProvider: provider);
+        state = state.copyWith(
+          isLoadingLyrics: true,
+          selectedLyricsProvider: provider,
+        );
         final result = await musicService.getLyricsWithMetadata(
           provider: provider,
           title: song.title,
@@ -861,14 +988,23 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
           videoId: song.id,
           durationSeconds: durSec,
         );
-        if (!mounted || requestId != _lyricsRequestId || state.currentSong?.id != song.id) return;
+        if (!mounted ||
+            requestId != _lyricsRequestId ||
+            state.currentSong?.id != song.id) {
+          return;
+        }
 
         final linesWithGaps = LyricsService.withInstrumentalGaps(result.lines);
         final currentMs = state.position.inMilliseconds > 0
             ? state.position.inMilliseconds
             : _audioPlayer.position.inMilliseconds;
-        final newActiveIdx = LyricsService.computeActiveLyricIndex(currentMs, linesWithGaps);
-        final available = musicService.lyricsService.getAvailableProviders(trackKey);
+        final newActiveIdx = LyricsService.computeActiveLyricIndex(
+          currentMs,
+          linesWithGaps,
+        );
+        final available = musicService.lyricsService.getAvailableProviders(
+          trackKey,
+        );
 
         state = state.copyWith(
           lyrics: linesWithGaps,
@@ -877,7 +1013,9 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
           lyricsSongwriters: result.songwriters,
           hasWordSyncedLyrics: result.hasWordSync,
           selectedLyricsProvider: provider,
-          availableLyricsProviders: available.isNotEmpty ? available : [provider],
+          availableLyricsProviders: available.isNotEmpty
+              ? available
+              : [provider],
           isLoadingLyrics: false,
         );
         return;
@@ -894,22 +1032,39 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
         durationSeconds: durSec,
         preferredProvider: state.selectedLyricsProvider,
         onProviderResult: (p, res) {
-          if (!mounted || requestId != _lyricsRequestId || state.currentSong?.id != song.id) return;
-          final available = musicService.lyricsService.getAvailableProviders(trackKey);
+          if (!mounted ||
+              requestId != _lyricsRequestId ||
+              state.currentSong?.id != song.id) {
+            return;
+          }
+          final available = musicService.lyricsService.getAvailableProviders(
+            trackKey,
+          );
           if (!listEquals(available, state.availableLyricsProviders)) {
             state = state.copyWith(availableLyricsProviders: available);
           }
         },
       );
 
-      if (!mounted || requestId != _lyricsRequestId || state.currentSong?.id != song.id) return;
+      if (!mounted ||
+          requestId != _lyricsRequestId ||
+          state.currentSong?.id != song.id) {
+        return;
+      }
 
-      final linesWithGaps = LyricsService.withInstrumentalGaps(fastestResult.lines);
+      final linesWithGaps = LyricsService.withInstrumentalGaps(
+        fastestResult.lines,
+      );
       final currentMs = state.position.inMilliseconds > 0
           ? state.position.inMilliseconds
           : _audioPlayer.position.inMilliseconds;
-      final newActiveIdx = LyricsService.computeActiveLyricIndex(currentMs, linesWithGaps);
-      final available = musicService.lyricsService.getAvailableProviders(trackKey);
+      final newActiveIdx = LyricsService.computeActiveLyricIndex(
+        currentMs,
+        linesWithGaps,
+      );
+      final available = musicService.lyricsService.getAvailableProviders(
+        trackKey,
+      );
 
       state = state.copyWith(
         lyrics: linesWithGaps,
@@ -917,12 +1072,20 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
         lyricsSource: fastestResult.source,
         lyricsSongwriters: fastestResult.songwriters,
         hasWordSyncedLyrics: fastestResult.hasWordSync,
-        selectedLyricsProvider: fastestResult.lines.isNotEmpty ? fastestResult.provider : state.selectedLyricsProvider,
-        availableLyricsProviders: available.isNotEmpty ? available : [state.selectedLyricsProvider],
+        selectedLyricsProvider: fastestResult.lines.isNotEmpty
+            ? fastestResult.provider
+            : state.selectedLyricsProvider,
+        availableLyricsProviders: available.isNotEmpty
+            ? available
+            : [state.selectedLyricsProvider],
         isLoadingLyrics: false,
       );
     } catch (e) {
-      if (!mounted || requestId != _lyricsRequestId || state.currentSong?.id != song.id) return;
+      if (!mounted ||
+          requestId != _lyricsRequestId ||
+          state.currentSong?.id != song.id) {
+        return;
+      }
       state = state.copyWith(
         lyrics: const [],
         activeLyricIndex: -1,
@@ -952,7 +1115,7 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
     // If the song already has a studio-master Google User Content URL, nothing needed
     if (song.thumbnailUrl != null &&
         (song.thumbnailUrl!.contains('googleusercontent.com') ||
-         song.thumbnailUrl!.contains('ggpht.com'))) {
+            song.thumbnailUrl!.contains('ggpht.com'))) {
       return;
     }
 
@@ -964,11 +1127,16 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
         artist: song.artist,
       );
       if (!mounted) return;
-      if (masterArt != null && masterArt.isNotEmpty && state.currentSong?.id == song.id) {
-        final updatedSong = (state.currentSong ?? song).copyWith(thumbnailUrl: masterArt);
+      if (masterArt != null &&
+          masterArt.isNotEmpty &&
+          state.currentSong?.id == song.id) {
+        final updatedSong = (state.currentSong ?? song).copyWith(
+          thumbnailUrl: masterArt,
+        );
         state = state.copyWith(currentSong: updatedSong);
 
-        final cachedArt = ArtworkCacheService.instance.getCachedRoundedArtworkFile(song.id) ??
+        final cachedArt =
+            ArtworkCacheService.instance.getCachedRoundedArtworkFile(song.id) ??
             ArtworkCacheService.instance.getCachedArtworkFile(song.id);
         _audioHandler.updateCurrentSong(
           updatedSong,
@@ -977,18 +1145,22 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
         );
 
         unawaited(
-          ArtworkCacheService.instance.getOrGenerateRoundedArtwork(updatedSong).then((file) {
-            if (file != null && state.currentSong?.id == song.id) {
-              _audioHandler.updateArtworkPath(file.path);
-            }
-          }),
+          ArtworkCacheService.instance
+              .getOrGenerateRoundedArtwork(updatedSong)
+              .then((file) {
+                if (file != null && state.currentSong?.id == song.id) {
+                  _audioHandler.updateArtworkPath(file.path);
+                }
+              }),
         );
 
-        unawaited(PlayerHistoryCacheService.instance.saveLastPlayedSong(
-          updatedSong,
-          history: state.recentlyPlayed,
-          queue: state.queue,
-        ));
+        unawaited(
+          PlayerHistoryCacheService.instance.saveLastPlayedSong(
+            updatedSong,
+            history: state.recentlyPlayed,
+            queue: state.queue,
+          ),
+        );
       }
     } catch (_) {}
   }
@@ -1083,7 +1255,10 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
   Future<void> seek(Duration position) async {
     final thisSeekGen = ++_seekGeneration;
     _pendingSeekPosition = position;
-    final newLyricIdx = LyricsService.computeActiveLyricIndex(position.inMilliseconds, state.lyrics);
+    final newLyricIdx = LyricsService.computeActiveLyricIndex(
+      position.inMilliseconds,
+      state.lyrics,
+    );
     state = state.copyWith(
       position: position,
       activeLyricIndex: newLyricIdx,
@@ -1092,7 +1267,11 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
 
     try {
       await _audioPlayer.seek(position).timeout(const Duration(seconds: 2));
-      unawaited(PlayerHistoryCacheService.instance.savePosition(position.inMilliseconds));
+      unawaited(
+        PlayerHistoryCacheService.instance.savePosition(
+          position.inMilliseconds,
+        ),
+      );
     } catch (_) {}
 
     if (_seekGeneration == thisSeekGen) {
@@ -1136,18 +1315,27 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
     if (state.loopMode == LoopMode.all) {
       final allTracks = state.originalQueue.isNotEmpty
           ? (state.isShuffle
-              ? (List<SongItem>.from(state.originalQueue)..shuffle())
-              : List<SongItem>.from(state.originalQueue))
+                ? (List<SongItem>.from(state.originalQueue)..shuffle())
+                : List<SongItem>.from(state.originalQueue))
           : (state.history.isNotEmpty
-              ? (state.isShuffle
-                  ? (List<SongItem>.from([...state.history, state.currentSong!])..shuffle())
-                  : [...state.history, state.currentSong!])
-              : <SongItem>[]);
+                ? (state.isShuffle
+                      ? (List<SongItem>.from([
+                          ...state.history,
+                          state.currentSong!,
+                        ])..shuffle())
+                      : [...state.history, state.currentSong!])
+                : <SongItem>[]);
 
       if (allTracks.isNotEmpty) {
         final firstTrack = allTracks.first;
-        final remainingQueue = allTracks.length > 1 ? allTracks.sublist(1) : <SongItem>[];
-        _playTrackFromQueue(firstTrack, queue: remainingQueue, history: const []);
+        final remainingQueue = allTracks.length > 1
+            ? allTracks.sublist(1)
+            : <SongItem>[];
+        _playTrackFromQueue(
+          firstTrack,
+          queue: remainingQueue,
+          history: const [],
+        );
         return;
       }
     }
@@ -1187,15 +1375,13 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
     required List<SongItem> history,
     bool preserveAutoplayQueue = false,
   }) {
-    state = state.copyWith(
-      queue: queue,
-      history: history,
-    );
+    state = state.copyWith(queue: queue, history: history);
     playSong(
       song,
       contextQueue: queue,
       initialHistory: history,
       originalTracklist: state.originalQueue,
+      playingFrom: state.playingFrom,
       forceReload: true,
       preserveAutoplayQueue: preserveAutoplayQueue,
     );
@@ -1207,7 +1393,9 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
   }) async {
     if (!state.isAutoplay) return;
     final requestId = ++_autoplayRequestId;
-    state = state.copyWith(isLoadingAutoplay: !appendToExisting || state.autoplayQueue.isEmpty);
+    state = state.copyWith(
+      isLoadingAutoplay: !appendToExisting || state.autoplayQueue.isEmpty,
+    );
     try {
       final musicService = _ref.read(musicServiceProvider);
       final tracks = await musicService.getSongRadio(
@@ -1215,18 +1403,24 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
         artist: song.artist,
         title: song.title,
       );
-      if (!mounted || requestId != _autoplayRequestId || !state.isAutoplay) return;
+      if (!mounted || requestId != _autoplayRequestId || !state.isAutoplay) {
+        return;
+      }
       final candidateTracks = tracks.where((s) => s.id != song.id).toList();
       if (appendToExisting && state.autoplayQueue.isNotEmpty) {
         final existingIds = state.autoplayQueue.map((s) => s.id).toSet();
-        final newTracks = candidateTracks.where((s) => !existingIds.contains(s.id)).toList();
+        final newTracks = candidateTracks
+            .where((s) => !existingIds.contains(s.id))
+            .toList();
         state = state.copyWith(
           autoplayQueue: [...state.autoplayQueue, ...newTracks],
           isLoadingAutoplay: false,
         );
       } else {
         state = state.copyWith(
-          autoplayQueue: candidateTracks.isNotEmpty ? candidateTracks : state.autoplayQueue,
+          autoplayQueue: candidateTracks.isNotEmpty
+              ? candidateTracks
+              : state.autoplayQueue,
           isLoadingAutoplay: false,
         );
       }
@@ -1329,16 +1523,25 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
     if (state.currentSong == null) return;
 
     final now = DateTime.now();
-    final isDoubleTap = _lastPreviousTapTime != null &&
-        now.difference(_lastPreviousTapTime!) < const Duration(milliseconds: 1800);
+    final isDoubleTap =
+        _lastPreviousTapTime != null &&
+        now.difference(_lastPreviousTapTime!) <
+            const Duration(milliseconds: 1800);
     _lastPreviousTapTime = now;
 
     // 1. If double-tapped within 1.8 seconds, immediately jump to previous track in history
     if (isDoubleTap && state.history.isNotEmpty) {
       final prevSong = state.history.last;
-      final remainingHistory = state.history.sublist(0, state.history.length - 1);
+      final remainingHistory = state.history.sublist(
+        0,
+        state.history.length - 1,
+      );
       final updatedQueue = [state.currentSong!, ...state.queue];
-      _playTrackFromQueue(prevSong, queue: updatedQueue, history: remainingHistory);
+      _playTrackFromQueue(
+        prevSong,
+        queue: updatedQueue,
+        history: remainingHistory,
+      );
       return;
     }
 
@@ -1352,10 +1555,17 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
     // 3. If within first 3 seconds, go to previous track in history
     if (state.history.isNotEmpty) {
       final prevSong = state.history.last;
-      final remainingHistory = state.history.sublist(0, state.history.length - 1);
+      final remainingHistory = state.history.sublist(
+        0,
+        state.history.length - 1,
+      );
       // Prepend currentSong back to queue so 'next' can return to it
       final updatedQueue = [state.currentSong!, ...state.queue];
-      _playTrackFromQueue(prevSong, queue: updatedQueue, history: remainingHistory);
+      _playTrackFromQueue(
+        prevSong,
+        queue: updatedQueue,
+        history: remainingHistory,
+      );
       return;
     }
 
@@ -1379,7 +1589,9 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
   void setLoopMode(LoopMode mode, {bool syncHandler = true}) {
     // Only configure native player loop when repeating the exact same audio stream (LoopMode.one).
     // For LoopMode.all, Wavify coordinates advancing and cycling across tracks in the queue.
-    _audioPlayer.setLoopMode(mode == LoopMode.one ? LoopMode.one : LoopMode.off);
+    _audioPlayer.setLoopMode(
+      mode == LoopMode.one ? LoopMode.one : LoopMode.off,
+    );
     state = state.copyWith(loopMode: mode);
 
     if (syncHandler) {
@@ -1417,7 +1629,9 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
       // Shuffling: save original order if needed and shuffle upcoming queue
       final orig = state.originalQueue.isNotEmpty
           ? state.originalQueue
-          : (state.currentSong != null ? [state.currentSong!, ...state.queue] : state.queue);
+          : (state.currentSong != null
+                ? [state.currentSong!, ...state.queue]
+                : state.queue);
       final shuffledQueue = List<SongItem>.from(state.queue)..shuffle();
       state = state.copyWith(
         isShuffle: true,
@@ -1432,10 +1646,7 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
         final unplayedTracks = state.originalQueue
             .where((s) => s.id != currentId && !historyIds.contains(s.id))
             .toList();
-        state = state.copyWith(
-          isShuffle: false,
-          queue: unplayedTracks,
-        );
+        state = state.copyWith(isShuffle: false, queue: unplayedTracks);
       } else {
         state = state.copyWith(isShuffle: false);
       }
@@ -1451,6 +1662,7 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
     if (!enabled) {
       state = state.copyWith(
         isAutoplay: false,
+        queue: const [],
         autoplayQueue: const [],
         isLoadingAutoplay: false,
       );
@@ -1568,7 +1780,10 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
       await session.configure(const AudioSessionConfiguration.music());
       await session.setActive(true);
 
-      final devices = await session.getDevices(includeOutputs: true, includeInputs: false);
+      final devices = await session.getDevices(
+        includeOutputs: true,
+        includeInputs: false,
+      );
       _updateAudioDevices(devices);
 
       _devicesSub = session.devicesStream.listen((devices) {
@@ -1586,7 +1801,10 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
   Future<void> refreshAudioDevices() async {
     try {
       if (_audioSession != null) {
-        final devices = await _audioSession!.getDevices(includeOutputs: true, includeInputs: false);
+        final devices = await _audioSession!.getDevices(
+          includeOutputs: true,
+          includeInputs: false,
+        );
         _updateAudioDevices(devices);
       }
     } catch (_) {}
@@ -1601,21 +1819,25 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
     for (final dev in outputDevices) {
       final formattedName = _formatDeviceName(dev);
       if (!mappedDevices.any((d) => d.name == formattedName)) {
-        mappedDevices.add(AudioDeviceItem(
-          id: dev.id,
-          name: formattedName,
-          category: _mapCategory(dev.type),
-        ));
+        mappedDevices.add(
+          AudioDeviceItem(
+            id: dev.id,
+            name: formattedName,
+            category: _mapCategory(dev.type),
+          ),
+        );
       }
     }
 
     // Always ensure "Phone Speaker" is present in available devices list
     if (!mappedDevices.any((d) => d.isSpeaker)) {
-      mappedDevices.add(const AudioDeviceItem(
-        id: 'speaker',
-        name: 'Phone Speaker',
-        category: OutputDeviceCategory.speaker,
-      ));
+      mappedDevices.add(
+        const AudioDeviceItem(
+          id: 'speaker',
+          name: 'Phone Speaker',
+          category: OutputDeviceCategory.speaker,
+        ),
+      );
     }
 
     AudioDeviceItem? activeDevice;
@@ -1660,7 +1882,8 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
         }
       }
 
-      activeDevice ??= mappedDevices.firstOrNull ??
+      activeDevice ??=
+          mappedDevices.firstOrNull ??
           const AudioDeviceItem(
             id: 'speaker',
             name: 'Phone Speaker',
@@ -1756,7 +1979,9 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
 }
 
 /// Global Riverpod provider for player state management.
-final playerProvider = StateNotifierProvider<PlayerNotifier, PlayerStateModel>((ref) {
+final playerProvider = StateNotifierProvider<PlayerNotifier, PlayerStateModel>((
+  ref,
+) {
   return PlayerNotifier(ref);
 });
 
@@ -1764,11 +1989,12 @@ final playerProvider = StateNotifierProvider<PlayerNotifier, PlayerStateModel>((
 /// True ONLY while the stream is actively resolving or buffering before initial audio playback.
 /// Once audio is ready or playing, this is guaranteed to be false.
 final playerIsLoadingProvider = Provider<bool>((ref) {
-  return ref.watch(playerProvider.select((state) {
-    if (!state.isPlaying) return false;
-    if (state.isResolvingStream) return true;
-    if (state.isBuffering && state.position == Duration.zero) return true;
-    return false;
-  }));
+  return ref.watch(
+    playerProvider.select((state) {
+      if (!state.isPlaying) return false;
+      if (state.isResolvingStream) return true;
+      if (state.isBuffering && state.position == Duration.zero) return true;
+      return false;
+    }),
+  );
 });
-

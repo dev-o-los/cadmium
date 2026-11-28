@@ -6,17 +6,24 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'animated_cupertino_icon.dart';
 
-/// Standard Apple iOS Liquid Glass preset with frosted glass blur matching the bottom navigation dock.
+/// Authentic Apple iOS 26 Liquid Glass preset for the bottom navigation dock:
+/// Combines native paraxial rim refraction (thickness: 32, refractiveIndex: 1.24),
+/// subtle glassy frost cloudiness (blur: 10, frost: 0.14), and crisp specular rim highlights.
 const kLiquidBottomDockGlassSettings = LiquidGlassSettings(
-  thickness: 28,
-  blur: 24,
-  chromaticAberration: 0.25,
-  lightIntensity: 0.75,
-  refractiveIndex: 1.25,
-  saturation: 0.8,
-  ambientStrength: 1,
+  thickness: 32,
+  blur: 10.0,
+  frost: 0.14,
+  chromaticAberration: 0.35,
+  lightIntensity: 1.4,
+  refractiveIndex: 1.24,
+  lensModel: GlassLensModel.paraxial,
+  fresnelStrength: 1.25,
+  rimLight: 0.45,
+  ambientStrength: 0.8,
+  ambientRim: 0.25,
+  saturation: 1.15,
   lightAngle: 0.75 * math.pi,
-  glassColor: Color(0x22FFFFFF),
+  glassColor: Color(0x28FFFFFF),
   specularSharpness: GlassSpecularSharpness.sharp,
 );
 

@@ -1,10 +1,14 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
 import '../models/song_item.dart';
 import 'artwork_cache_service.dart';
+import 'audio_cache_service.dart';
 import 'music_service.dart';
 
 /// Persistent metrics and timestamp cache service for songs.
@@ -13,7 +17,8 @@ import 'music_service.dart';
 class SongMetricsCacheService {
   static const String _prefKeyDurations = 'wavify_cached_song_durations';
 
-  static final SongMetricsCacheService _instance = SongMetricsCacheService._internal();
+  static final SongMetricsCacheService _instance =
+      SongMetricsCacheService._internal();
   static SongMetricsCacheService get instance => _instance;
 
   SongMetricsCacheService._internal();
@@ -82,7 +87,11 @@ class SongMetricsCacheService {
   /// Warms up and caches metrics (durations, high-res artwork, and stream info)
   /// for priority tracks (e.g. first 3 tracks of an album or recent feed)
   /// so that when clicked by the user, playback starts instantly with full metrics.
-  void precacheTracks(List<SongItem> tracks, MusicService musicService) {
+  void precacheTracks(
+    List<SongItem> tracks,
+    MusicService musicService, {
+    bool cacheAudio = false,
+  }) {
     if (tracks.isEmpty) return;
     if (!kIsWeb && Platform.environment.containsKey('FLUTTER_TEST')) return;
 
@@ -98,13 +107,29 @@ class SongMetricsCacheService {
         }
 
         // 2. Pre-cache high-resolution artwork
-        ArtworkCacheService.instance.cacheSongArtwork(track, forceHighRes: true);
+        ArtworkCacheService.instance.cacheSongArtwork(
+          track,
+          forceHighRes: true,
+        );
 
-        // 3. Pre-resolve stream info in background if not already cached
+        // 3. Pre-resolve stream info (and optionally cache audio to disk) in background
         try {
           final streamInfo = await musicService.resolveAudioStream(cleanId);
-          if (streamInfo.durationSeconds != null && streamInfo.durationSeconds! > 0) {
+          if (streamInfo.durationSeconds != null &&
+              streamInfo.durationSeconds! > 0) {
             setDuration(cleanId, streamInfo.durationSeconds!);
+          }
+          if (cacheAudio &&
+              streamInfo.url.isNotEmpty &&
+              !AudioCacheService.instance.isSongCached(cleanId)) {
+            unawaited(
+              AudioCacheService.instance.cacheAudioInBackground(
+                cleanId,
+                streamInfo.url,
+                streamInfo.headers,
+                contentLength: streamInfo.contentLength,
+              ),
+            );
           }
         } catch (_) {}
       }
@@ -123,4 +148,3 @@ class SongMetricsCacheService {
     } catch (_) {}
   }
 }
-

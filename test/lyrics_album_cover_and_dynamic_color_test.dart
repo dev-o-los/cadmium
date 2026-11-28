@@ -120,8 +120,9 @@ void main() {
       expect(find.byType(PlayerControls), findsOneWidget);
     });
 
-    test('Bottom navigation dock and track menu use frosted glass settings with blur 24', () {
-      expect(kLiquidBottomDockGlassSettings.blur, equals(24));
+    test('Bottom navigation dock uses Apple iOS 26 liquid glass and track menu uses frosted glass', () {
+      expect(kLiquidBottomDockGlassSettings.blur, equals(10.0));
+      expect(kLiquidBottomDockGlassSettings.frost, equals(0.14));
       expect(kTrackMenuGlassSettings.blur, equals(24));
     });
 

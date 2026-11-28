@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -16,10 +17,12 @@ import '../providers/player_provider.dart';
 import '../utils/playback_utils.dart';
 import 'apple_glass_bottom_sheet.dart';
 import 'apple_pressable.dart';
+import 'explicit_badge.dart';
+import 'wavify_cached_image.dart';
 
 /// Shows the authentic 3-dots popup menu:
 /// - Floating frosted glass card with blur and subtle highlight border
-/// - Smooth and lagless opening animation anchored towards top-right
+/// - Anchored and animated directly from the tapped 3-dots icon (or corner alignment)
 /// - Top row: Like, Dislike, Share
 /// - Add to playlist, Start radio, Play next
 /// - Open album, View Artist, Song Info
@@ -28,36 +31,93 @@ void showTrackOptionsModal(
   WidgetRef ref,
   SongItem song, {
   Offset? tapPosition,
+  Alignment? anchorAlignment,
 }) {
   final isFav = ref.read(favoritesProvider.notifier).isFavorite(song.id);
+
+  // Resolve anchor point from tapPosition or the tapped icon's RenderBox
+  Offset? resolvedAnchor = tapPosition;
+  if (resolvedAnchor == null) {
+    final renderObj = context.findRenderObject();
+    if (renderObj is RenderBox && renderObj.hasSize) {
+      final size = renderObj.size;
+      if (size.width <= 120 && size.height <= 120) {
+        resolvedAnchor = renderObj.localToGlobal(size.center(Offset.zero));
+      }
+    }
+  }
 
   showGeneralDialog(
     context: context,
     barrierDismissible: true,
     barrierLabel: 'TrackMenu',
     barrierColor: Colors.black.withValues(alpha: 0.35),
-    transitionDuration: const Duration(milliseconds: 200),
+    transitionDuration: const Duration(milliseconds: 220),
     pageBuilder: (dialogContext, animation, secondaryAnimation) {
-      return Stack(
-        fit: StackFit.expand,
-        children: [
-          SafeArea(
-            child: Center(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-                child: Material(
-                  color: Colors.transparent,
-                  child: _TrackMenuCard(
-                    song: song,
-                    isFavorite: isFav,
-                    parentContext: context,
-                    onDismiss: () => Navigator.pop(dialogContext),
-                  ),
+      final media = MediaQuery.of(dialogContext);
+      final screenSize = media.size;
+      final safeTop = media.padding.top + 8;
+      final safeBottom = media.padding.bottom + 12;
+      const cardWidth = 300.0;
+
+      if (resolvedAnchor != null) {
+        final left = (resolvedAnchor.dx - cardWidth + 20)
+            .clamp(16.0, math.max(16.0, screenSize.width - cardWidth - 16.0))
+            .toDouble();
+        final maxCardHeight = (screenSize.height - safeTop - safeBottom) * 0.78;
+        final preferBelow = resolvedAnchor.dy < screenSize.height * 0.55;
+        final top = preferBelow
+            ? resolvedAnchor.dy
+                .clamp(
+                  safeTop,
+                  math.max(safeTop, screenSize.height - safeBottom - maxCardHeight),
+                )
+                .toDouble()
+            : (resolvedAnchor.dy - maxCardHeight)
+                .clamp(
+                  safeTop,
+                  math.max(safeTop, screenSize.height - safeBottom - 260.0),
+                )
+                .toDouble();
+
+        return Stack(
+          children: [
+            Positioned(
+              left: left,
+              top: top,
+              width: cardWidth,
+              child: Material(
+                color: Colors.transparent,
+                child: _TrackMenuCard(
+                  song: song,
+                  isFavorite: isFav,
+                  parentContext: context,
+                  maxHeight: maxCardHeight,
+                  onDismiss: () => Navigator.pop(dialogContext),
                 ),
               ),
             ),
+          ],
+        );
+      }
+
+      final align = anchorAlignment ?? Alignment.topRight;
+      return SafeArea(
+        child: Align(
+          alignment: align,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+            child: Material(
+              color: Colors.transparent,
+              child: _TrackMenuCard(
+                song: song,
+                isFavorite: isFav,
+                parentContext: context,
+                onDismiss: () => Navigator.pop(dialogContext),
+              ),
+            ),
           ),
-        ],
+        ),
       );
     },
     transitionBuilder: (context, animation, secondaryAnimation, child) {
@@ -66,11 +126,19 @@ void showTrackOptionsModal(
         curve: Curves.easeOutCubic,
       );
 
+      final screenSize = MediaQuery.sizeOf(context);
+      Alignment scaleAlignment = anchorAlignment ?? const Alignment(0.85, -0.75);
+      if (resolvedAnchor != null) {
+        final ax = ((resolvedAnchor.dx / screenSize.width) * 2 - 1).clamp(-1.0, 1.0);
+        final ay = ((resolvedAnchor.dy / screenSize.height) * 2 - 1).clamp(-1.0, 1.0);
+        scaleAlignment = Alignment(ax, ay);
+      }
+
       return FadeTransition(
         opacity: curved,
         child: ScaleTransition(
-          alignment: const Alignment(0.85, -0.65),
-          scale: Tween<double>(begin: 0.90, end: 1.0).animate(curved),
+          alignment: scaleAlignment,
+          scale: Tween<double>(begin: 0.84, end: 1.0).animate(curved),
           child: child,
         ),
       );
@@ -97,40 +165,54 @@ class _TrackMenuCard extends ConsumerWidget {
   final bool isFavorite;
   final BuildContext parentContext;
   final VoidCallback onDismiss;
+  final double? maxHeight;
 
   const _TrackMenuCard({
     required this.song,
     required this.isFavorite,
     required this.parentContext,
     required this.onDismiss,
+    this.maxHeight,
   });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final screenHeight = MediaQuery.sizeOf(context).height;
-    final maxCardHeight = screenHeight * 0.85;
+    final maxCardHeight = maxHeight ?? screenHeight * 0.80;
 
     return RepaintBoundary(
       child: ConstrainedBox(
         constraints: BoxConstraints(
-          maxWidth: 320,
+          maxWidth: 300,
           maxHeight: maxCardHeight,
         ),
-        child: GlassContainer(
-          useOwnLayer: true,
-          shape: const LiquidRoundedSuperellipse(borderRadius: 24),
-          color: Colors.black.withValues(alpha: 0.36),
-          settings: kTrackMenuGlassSettings,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(
-                color: Colors.white.withValues(alpha: 0.22),
-                width: 0.6,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(24),
+          child: BackdropFilter(
+            filter: ui.ImageFilter.blur(sigmaX: 36, sigmaY: 36),
+            child: Container(
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Color(0x66222228),
+                    Color(0x80121216),
+                  ],
+                ),
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: 0.24),
+                  width: 0.8,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.35),
+                    blurRadius: 28,
+                    offset: const Offset(0, 12),
+                  ),
+                ],
               ),
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(24),
               child: SingleChildScrollView(
                 physics: const BouncingScrollPhysics(),
                 child: Column(
@@ -526,106 +608,299 @@ class _TrackMenuCard extends ConsumerWidget {
 
   void _showCreatePlaylistDialog(BuildContext context, WidgetRef ref) {
     final textController = TextEditingController();
-    GlassDialog.show(
+    showAppleFrostedDialog(
       context: context,
       barrierDismissible: true,
-      barrierColor: Colors.black.withValues(alpha: 0.35),
-      settings: kTrackMenuGlassSettings,
-      title: 'New Playlist',
-      message: 'Enter a title for this playlist.',
-      maxWidth: 300,
-      content: Padding(
-        padding: const EdgeInsets.only(top: 8, bottom: 4),
-        child: CupertinoTextField(
-          controller: textController,
-          autofocus: true,
-          placeholder: 'Playlist title',
-          placeholderStyle: TextStyle(
-            color: Colors.white.withValues(alpha: 0.35),
-            fontSize: 14.5,
-          ),
-          style: const TextStyle(color: Colors.white, fontSize: 14.5),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.08),
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-              color: Colors.white.withValues(alpha: 0.14),
-              width: 0.5,
-            ),
-          ),
-        ),
-      ),
-      actions: [
-        GlassDialogAction(
-          label: 'Cancel',
-          onPressed: () => Navigator.pop(context),
-        ),
-        GlassDialogAction(
-          label: 'Create',
-          isPrimary: true,
-          onPressed: () async {
-            final title = textController.text.trim();
-            if (title.isNotEmpty) {
-              Navigator.pop(context);
-              final playlistId = await ref.read(musicServiceProvider).createPlaylist(
-                title,
-                firstVideoId: song.id,
-              ) ?? 'local_${DateTime.now().millisecondsSinceEpoch}';
-              await ref.read(savedPlaylistsProvider.notifier).addPlaylist(
-                PlaylistItem(
-                  id: playlistId,
-                  title: title,
-                  author: 'You',
-                  thumbnailUrl: song.thumbnailUrl,
-                  trackCount: 1,
-                ),
-              );
-              if (context.mounted) {
-                showWavifySnackBar(context, 'Created playlist "$title"');
-              }
-            }
-          },
-        ),
-      ],
-    );
-  }
-
-  void _showSongInfoDialog(BuildContext context) {
-    GlassDialog.show(
-      context: context,
-      barrierDismissible: true,
-      barrierColor: Colors.black.withValues(alpha: 0.35),
-      settings: kTrackMenuGlassSettings,
-      title: 'Song Info',
-      maxWidth: 320,
-      content: Padding(
-        padding: const EdgeInsets.only(top: 8, bottom: 4),
+      child: AppleFrostedDialogCard(
+        maxWidth: 310,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _buildInfoRow('Title', song.title),
-            _buildInfoRow('Artist', song.artist),
-            _buildInfoRow('Album', song.album ?? 'Single'),
-            _buildInfoRow(
-              'Duration',
-              song.durationSeconds != null ? '${song.durationSeconds}s' : 'N/A',
+            const Text(
+              'New Playlist',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -0.3,
+              ),
             ),
-            _buildInfoRow('Video ID', song.id),
-            _buildInfoRow('Format', 'Opus Audio (bit-perfect)'),
-            _buildInfoRow('Sample Rate', '48 kHz / 32-bit float'),
-            _buildInfoRow('Bitrate', 'Up to 320 kbps High-Fidelity'),
+            const SizedBox(height: 6),
+            Text(
+              'Enter a title for this playlist.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: Colors.white.withValues(alpha: 0.65),
+                fontSize: 13,
+              ),
+            ),
+            const SizedBox(height: 14),
+            CupertinoTextField(
+              controller: textController,
+              autofocus: true,
+              placeholder: 'Playlist title',
+              placeholderStyle: TextStyle(
+                color: Colors.white.withValues(alpha: 0.35),
+                fontSize: 14.5,
+              ),
+              style: const TextStyle(color: Colors.white, fontSize: 14.5),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: 0.14),
+                  width: 0.5,
+                ),
+              ),
+            ),
+            const SizedBox(height: 18),
+            Row(
+              children: [
+                Expanded(
+                  child: ApplePressable(
+                    onTap: () => Navigator.pop(context),
+                    child: Container(
+                      height: 42,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.10),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      alignment: Alignment.center,
+                      child: const Text(
+                        'Cancel',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: ApplePressable(
+                    onTap: () async {
+                      final title = textController.text.trim();
+                      if (title.isNotEmpty) {
+                        Navigator.pop(context);
+                        final playlistId =
+                            await ref.read(musicServiceProvider).createPlaylist(
+                                  title,
+                                  firstVideoId: song.id,
+                                ) ??
+                            'local_${DateTime.now().millisecondsSinceEpoch}';
+                        await ref.read(savedPlaylistsProvider.notifier).addPlaylist(
+                              PlaylistItem(
+                                id: playlistId,
+                                title: title,
+                                author: 'You',
+                                thumbnailUrl: song.thumbnailUrl,
+                                trackCount: 1,
+                              ),
+                            );
+                        if (context.mounted) {
+                          showWavifySnackBar(context, 'Created playlist "$title"');
+                        }
+                      }
+                    },
+                    child: Container(
+                      height: 42,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.22),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.25),
+                          width: 0.6,
+                        ),
+                      ),
+                      alignment: Alignment.center,
+                      child: const Text(
+                        'Create',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ],
         ),
       ),
-      actions: [
-        GlassDialogAction(
-          label: 'Done',
-          isPrimary: true,
-          onPressed: () => Navigator.pop(context),
+    );
+  }
+
+  void _showSongInfoDialog(BuildContext context) {
+    final durationLabel = song.formattedDuration.isNotEmpty
+        ? song.formattedDuration
+        : (song.durationSeconds != null ? '${song.durationSeconds}s' : 'Unknown');
+    final albumLabel = song.cleanAlbum ?? 'Single';
+
+    showAppleFrostedDialog(
+      context: context,
+      barrierDismissible: true,
+      child: AppleFrostedDialogCard(
+        maxWidth: 340,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Artwork + Title + Artist Header
+            Row(
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: WavifyCachedImage(
+                    imageUrl: song.resolvedThumbnailUrl,
+                    songId: song.id,
+                    width: 56,
+                    height: 56,
+                    fit: BoxFit.cover,
+                    errorWidget: Container(
+                      width: 56,
+                      height: 56,
+                      color: Colors.white.withValues(alpha: 0.10),
+                      child: const Icon(
+                        CupertinoIcons.music_note,
+                        color: Colors.white54,
+                        size: 24,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          if (song.isExplicit || song.hasExplicitContent)
+                            const ExplicitBadge(
+                              size: 13,
+                              margin: EdgeInsets.only(right: 5),
+                            ),
+                          Expanded(
+                            child: Text(
+                              song.cleanTitle,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: -0.3,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        song.cleanArtist,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.65),
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+
+            // Track Metadata Card
+            _buildInfoSection(
+              title: 'TRACK DETAILS',
+              rows: [
+                _buildInfoRow('Album', albumLabel),
+                _buildInfoRow('Duration', durationLabel),
+                _buildInfoRow('Source', 'YouTube Music'),
+              ],
+            ),
+            const SizedBox(height: 12),
+
+            // Audio Specs Card
+            _buildInfoSection(
+              title: 'AUDIO SPECIFICATIONS',
+              rows: [
+                _buildInfoRow('Codec', 'Opus / AAC'),
+                _buildInfoRow('Sample Rate', '48 kHz / 32-bit float'),
+                _buildInfoRow('Quality', 'Up to 320 kbps High-Fidelity'),
+                _buildCopyableInfoRow(context, 'Track ID', song.id),
+              ],
+            ),
+            const SizedBox(height: 16),
+            ApplePressable(
+              onTap: () => Navigator.pop(context),
+              child: Container(
+                height: 44,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.22),
+                    width: 0.6,
+                  ),
+                ),
+                alignment: Alignment.center,
+                child: const Text(
+                  'Done',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
-      ],
+      ),
+    );
+  }
+
+  Widget _buildInfoSection({
+    required String title,
+    required List<Widget> rows,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.07),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.12),
+          width: 0.5,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: 0.45),
+              fontSize: 10.5,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.8,
+            ),
+          ),
+          const SizedBox(height: 6),
+          ...rows,
+        ],
+      ),
     );
   }
 
@@ -636,7 +911,7 @@ class _TrackMenuCard extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(
-            width: 90,
+            width: 92,
             child: Text(
               label,
               style: TextStyle(
@@ -649,10 +924,65 @@ class _TrackMenuCard extends ConsumerWidget {
           Expanded(
             child: Text(
               value,
+              textAlign: TextAlign.right,
               style: const TextStyle(
                 color: Colors.white,
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCopyableInfoRow(BuildContext context, String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          SizedBox(
+            width: 92,
+            child: Text(
+              label,
+              style: TextStyle(
+                color: Colors.white.withValues(alpha: 0.55),
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+          Expanded(
+            child: ApplePressable(
+              onTap: () {
+                Clipboard.setData(ClipboardData(text: value));
+                HapticFeedback.selectionClick();
+                showWavifySnackBar(context, 'Copied Track ID');
+              },
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  Flexible(
+                    child: Text(
+                      value,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.88),
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Icon(
+                    CupertinoIcons.doc_on_doc,
+                    size: 13,
+                    color: Colors.white.withValues(alpha: 0.55),
+                  ),
+                ],
               ),
             ),
           ),

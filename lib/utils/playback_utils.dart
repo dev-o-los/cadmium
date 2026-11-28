@@ -55,10 +55,7 @@ Widget playerHeroFlightShuttleBuilder(
       return RepaintBoundary(
         child: ClipRRect(
           borderRadius: BorderRadius.circular(radius),
-          child: Material(
-            color: Colors.transparent,
-            child: toHero.child,
-          ),
+          child: Material(color: Colors.transparent, child: toHero.child),
         ),
       );
     },
@@ -68,10 +65,7 @@ Widget playerHeroFlightShuttleBuilder(
 /// Modal PageRoute extending [PageRoute] so Flutter's [HeroController] automatically
 /// orchestrates continuous, high-performance album artwork morph transitions.
 class PlayerModalPageRoute<T> extends PageRoute<T> {
-  PlayerModalPageRoute({
-    required this.builder,
-    super.settings,
-  });
+  PlayerModalPageRoute({required this.builder, super.settings});
 
   final WidgetBuilder builder;
 
@@ -122,9 +116,7 @@ class PlayerModalPageRoute<T> extends PageRoute<T> {
         begin: const Offset(0.0, 1.0),
         end: Offset.zero,
       ).animate(curvedAnimation),
-      child: RepaintBoundary(
-        child: child,
-      ),
+      child: RepaintBoundary(child: child),
     );
   }
 }
@@ -138,17 +130,59 @@ void openPlayerScreen(BuildContext context) {
   _isPlayerScreenPushing = true;
 
   Navigator.of(context, rootNavigator: true)
-      .push(
-    PlayerModalPageRoute(
-      builder: (context) => const PlayerScreen(),
-    ),
-  )
+      .push(PlayerModalPageRoute(builder: (context) => const PlayerScreen()))
       .whenComplete(() {
-    _isPlayerScreenPushing = false;
-  });
+        _isPlayerScreenPushing = false;
+      });
 }
 
 /// Opens the dedicated full-page [AlbumScreen] with ambient artwork blur, metadata, and tracklist.
+/// Uses a silky fade-in/fade-out transition to avoid horizontal slide lag.
+class _FadePageRoute<T> extends PageRoute<T> {
+  final WidgetBuilder builder;
+
+  _FadePageRoute({required this.builder});
+
+  @override
+  Color? get barrierColor => null;
+
+  @override
+  String? get barrierLabel => null;
+
+  @override
+  bool get maintainState => true;
+
+  @override
+  Duration get transitionDuration => const Duration(milliseconds: 240);
+
+  @override
+  Duration get reverseTransitionDuration => const Duration(milliseconds: 200);
+
+  @override
+  Widget buildPage(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+  ) {
+    return RepaintBoundary(child: builder(context));
+  }
+
+  @override
+  Widget buildTransitions(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    final curved = CurvedAnimation(
+      parent: animation,
+      curve: Curves.easeOutCubic,
+      reverseCurve: Curves.easeInCubic,
+    );
+    return FadeTransition(opacity: curved, child: child);
+  }
+}
+
 class _SmoothCupertinoPageRoute<T> extends CupertinoPageRoute<T> {
   _SmoothCupertinoPageRoute({required WidgetBuilder builder})
     : super(builder: (context) => RepaintBoundary(child: builder(context)));
@@ -161,14 +195,14 @@ class _SmoothCupertinoPageRoute<T> extends CupertinoPageRoute<T> {
 }
 
 void _pushSmoothRoute(BuildContext context, Widget page) {
-  Navigator.push(
-    context,
-    _SmoothCupertinoPageRoute(builder: (_) => page),
-  );
+  Navigator.push(context, _SmoothCupertinoPageRoute(builder: (_) => page));
 }
 
 void openAlbumScreen(BuildContext context, AlbumItem album) {
-  _pushSmoothRoute(context, AlbumScreen(album: album));
+  Navigator.push(
+    context,
+    _FadePageRoute(builder: (_) => AlbumScreen(album: album)),
+  );
 }
 
 /// Opens a playlist as a full-page [AlbumScreen] using an [AlbumItem] wrapper,
@@ -186,7 +220,10 @@ void openPlaylistScreen(
     type: 'Playlist',
     isCustom: playlist.isCustom,
   );
-  _pushSmoothRoute(context, AlbumScreen(album: album));
+  Navigator.push(
+    context,
+    _FadePageRoute(builder: (_) => AlbumScreen(album: album)),
+  );
 }
 
 /// Opens the dedicated full-page [ArtistScreen] with ambient hero banner, top songs,
@@ -215,14 +252,18 @@ void playSong(
   List<SongItem>? contextQueue,
   List<SongItem>? initialHistory,
   List<SongItem>? originalTracklist,
+  String? playingFrom,
   bool autoOpenPlayer = false,
   bool forceReload = false,
 }) {
-  ref.read(playerProvider.notifier).playSong(
+  ref
+      .read(playerProvider.notifier)
+      .playSong(
         song,
         contextQueue: contextQueue,
         initialHistory: initialHistory,
         originalTracklist: originalTracklist,
+        playingFrom: playingFrom,
         forceReload: forceReload,
       );
   if (autoOpenPlayer) {
@@ -258,7 +299,9 @@ Future<void> playAlbumOrSingle(
     if (tracks.isNotEmpty) {
       final firstTrack = tracks.first;
       final queue = tracks.length > 1 ? tracks.sublist(1) : <SongItem>[];
-      ref.read(playerProvider.notifier).playSong(
+      ref
+          .read(playerProvider.notifier)
+          .playSong(
             firstTrack,
             contextQueue: queue,
             originalTracklist: tracks,
@@ -266,7 +309,10 @@ Future<void> playAlbumOrSingle(
           );
     } else {
       if (context.mounted) {
-        showWavifySnackBar(context, 'No playable tracks found for "${album.title}"');
+        showWavifySnackBar(
+          context,
+          'No playable tracks found for "${album.title}"',
+        );
       }
     }
   } catch (e) {
@@ -286,7 +332,13 @@ Future<void> playHero(
   if (hero.album != null) {
     final isSingle = hero.album!.type.toLowerCase() == 'single';
     if (isSingle && hero.playTrack != null) {
-      playSong(context, ref, hero.playTrack!, forceReload: true, autoOpenPlayer: true);
+      playSong(
+        context,
+        ref,
+        hero.playTrack!,
+        forceReload: true,
+        autoOpenPlayer: true,
+      );
       return;
     }
     openAlbumScreen(context, hero.album!);
@@ -295,7 +347,13 @@ Future<void> playHero(
 
   // 2. If hero points directly to an accurate track, play it with player screen open
   if (hero.playTrack != null) {
-    playSong(context, ref, hero.playTrack!, forceReload: true, autoOpenPlayer: true);
+    playSong(
+      context,
+      ref,
+      hero.playTrack!,
+      forceReload: true,
+      autoOpenPlayer: true,
+    );
     return;
   }
 
@@ -334,11 +392,9 @@ Future<void> playHero(
     if (tracks.isNotEmpty) {
       final firstTrack = tracks.first;
       final queue = tracks.length > 1 ? tracks.sublist(1) : <SongItem>[];
-      ref.read(playerProvider.notifier).playSong(
-            firstTrack,
-            contextQueue: queue,
-            forceReload: true,
-          );
+      ref
+          .read(playerProvider.notifier)
+          .playSong(firstTrack, contextQueue: queue, forceReload: true);
     } else {
       if (context.mounted) {
         showWavifySnackBar(context, 'No tracks found for "${hero.title}"');
@@ -378,14 +434,15 @@ Future<void> playPlaylist(
     if (tracks.isNotEmpty) {
       final firstTrack = tracks.first;
       final queue = tracks.length > 1 ? tracks.sublist(1) : <SongItem>[];
-      ref.read(playerProvider.notifier).playSong(
-            firstTrack,
-            contextQueue: queue,
-            forceReload: true,
-          );
+      ref
+          .read(playerProvider.notifier)
+          .playSong(firstTrack, contextQueue: queue, forceReload: true);
     } else {
       if (context.mounted) {
-        showWavifySnackBar(context, 'No playable tracks found for "${playlist.title}"');
+        showWavifySnackBar(
+          context,
+          'No playable tracks found for "${playlist.title}"',
+        );
       }
     }
   } catch (e) {
@@ -421,14 +478,15 @@ Future<void> playArtist(
     if (tracks.isNotEmpty) {
       final firstTrack = tracks.first;
       final queue = tracks.length > 1 ? tracks.sublist(1) : <SongItem>[];
-      ref.read(playerProvider.notifier).playSong(
-            firstTrack,
-            contextQueue: queue,
-            forceReload: true,
-          );
+      ref
+          .read(playerProvider.notifier)
+          .playSong(firstTrack, contextQueue: queue, forceReload: true);
     } else {
       if (context.mounted) {
-        showWavifySnackBar(context, 'No playable tracks found for "${artist.name}"');
+        showWavifySnackBar(
+          context,
+          'No playable tracks found for "${artist.name}"',
+        );
       }
     }
   } catch (e) {
@@ -437,4 +495,3 @@ Future<void> playArtist(
     }
   }
 }
-

@@ -61,26 +61,26 @@ class AppleGlassBottomSheetContainer extends StatelessWidget {
         child: ClipRRect(
           borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
           child: BackdropFilter(
-            filter: ui.ImageFilter.blur(sigmaX: 30, sigmaY: 30),
+            filter: ui.ImageFilter.blur(sigmaX: 36, sigmaY: 36),
             child: Container(
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: [
-                    Color(0xD924242A),
-                    Color(0xF016161B),
+                    Color(0x66222228),
+                    Color(0x80121216),
                   ],
                 ),
                 borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
                 border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.22),
-                  width: 0.75,
+                  color: Colors.white.withValues(alpha: 0.24),
+                  width: 0.8,
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.45),
-                    blurRadius: 36,
+                    color: Colors.black.withValues(alpha: 0.35),
+                    blurRadius: 32,
                     offset: const Offset(0, -6),
                   ),
                 ],
@@ -122,25 +122,28 @@ class AppleGlassBottomSheetContainer extends StatelessWidget {
   }
 }
 
-/// Displays an authentic Apple frosted glass dialog with background optical blur,
-/// highlight specular borders, and tactile bouncy buttons.
+/// Displays an authentic Telegram/Apple frosted glass dialog with background optical blur,
+/// highlight specular borders, and optional corner/icon anchoring.
 Future<T?> showAppleFrostedDialog<T>({
   required BuildContext context,
   required Widget child,
   bool barrierDismissible = true,
   Color? barrierColor,
+  Alignment alignment = Alignment.center,
+  EdgeInsets padding = const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
 }) {
   return showGeneralDialog<T>(
     context: context,
     barrierDismissible: barrierDismissible,
     barrierLabel: 'AppleFrostedDialog',
-    barrierColor: barrierColor ?? Colors.black.withValues(alpha: 0.40),
+    barrierColor: barrierColor ?? Colors.black.withValues(alpha: 0.32),
     transitionDuration: const Duration(milliseconds: 220),
     pageBuilder: (dialogContext, animation, secondaryAnimation) {
       return SafeArea(
-        child: Center(
+        child: Align(
+          alignment: alignment,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+            padding: padding,
             child: Material(
               color: Colors.transparent,
               child: child,
@@ -157,7 +160,8 @@ Future<T?> showAppleFrostedDialog<T>({
       return FadeTransition(
         opacity: curved,
         child: ScaleTransition(
-          scale: Tween<double>(begin: 0.92, end: 1.0).animate(curved),
+          alignment: alignment,
+          scale: Tween<double>(begin: 0.88, end: 1.0).animate(curved),
           child: child,
         ),
       );
@@ -165,7 +169,7 @@ Future<T?> showAppleFrostedDialog<T>({
   );
 }
 
-/// Frosted glass container for dialogs with optical blur, specular borders, and Apple styling.
+/// Frosted glass container for dialogs with Telegram-style optical blur, specular borders, and Apple styling.
 class AppleFrostedDialogCard extends StatelessWidget {
   final Widget child;
   final double maxWidth;
@@ -191,26 +195,26 @@ class AppleFrostedDialogCard extends StatelessWidget {
         child: ClipRRect(
           borderRadius: BorderRadius.circular(22),
           child: BackdropFilter(
-            filter: ui.ImageFilter.blur(sigmaX: 30, sigmaY: 30),
+            filter: ui.ImageFilter.blur(sigmaX: 36, sigmaY: 36),
             child: Container(
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: [
-                    Color(0xD924242A),
-                    Color(0xEE18181E),
+                    Color(0x66222228),
+                    Color(0x80121216),
                   ],
                 ),
                 borderRadius: BorderRadius.circular(22),
                 border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.22),
-                  width: 0.75,
+                  color: Colors.white.withValues(alpha: 0.24),
+                  width: 0.8,
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.45),
-                    blurRadius: 36,
+                    color: Colors.black.withValues(alpha: 0.35),
+                    blurRadius: 32,
                     offset: const Offset(0, 10),
                   ),
                 ],

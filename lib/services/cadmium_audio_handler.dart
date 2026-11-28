@@ -52,7 +52,8 @@ class CadmiumAudioHandler extends BaseAudioHandler with SeekHandler {
   AudioServiceRepeatMode get repeatMode => _repeatMode;
   AudioServiceShuffleMode get shuffleMode => _shuffleMode;
 
-  CadmiumAudioHandler({AudioPlayer? player}) : _player = player ?? AudioPlayer() {
+  CadmiumAudioHandler({AudioPlayer? player})
+    : _player = player ?? AudioPlayer() {
     _initListeners();
   }
 
@@ -61,7 +62,8 @@ class CadmiumAudioHandler extends BaseAudioHandler with SeekHandler {
   void _initListeners() {
     _playbackEventSub = _player.playbackEventStream.listen(
       (event) => _broadcastPlaybackState(),
-      onError: (e) => debugPrint('[CadmiumAudioHandler] playbackEvent error: $e'),
+      onError: (e) =>
+          debugPrint('[CadmiumAudioHandler] playbackEvent error: $e'),
     );
 
     _playerStateSub = _player.playerStateStream.listen(
@@ -70,9 +72,20 @@ class CadmiumAudioHandler extends BaseAudioHandler with SeekHandler {
     );
   }
 
+  bool _hasPrevious = true;
+
+  /// Updates whether a previous track is available in playback history.
+  /// When false, [MediaControl.skipToPrevious] is omitted so system notifications
+  /// and external apps do not display an unavailable previous track button.
+  void setHasPrevious(bool hasPrevious) {
+    if (_hasPrevious == hasPrevious) return;
+    _hasPrevious = hasPrevious;
+    _broadcastPlaybackState();
+  }
+
   /// System actions supported across Android notification center, lock screen,
   /// Bluetooth, smartwatches, and Android Auto.
-  static const Set<MediaAction> _kStandardSystemActions = {
+  Set<MediaAction> get _systemActions => {
     MediaAction.seek,
     MediaAction.seekForward,
     MediaAction.seekBackward,
@@ -81,7 +94,7 @@ class CadmiumAudioHandler extends BaseAudioHandler with SeekHandler {
     MediaAction.playPause,
     MediaAction.stop,
     MediaAction.skipToNext,
-    MediaAction.skipToPrevious,
+    if (_hasPrevious) MediaAction.skipToPrevious,
     MediaAction.fastForward,
     MediaAction.rewind,
     MediaAction.setRepeatMode,
@@ -89,16 +102,18 @@ class CadmiumAudioHandler extends BaseAudioHandler with SeekHandler {
   };
 
   /// Constructs the clean notification control buttons list.
-  /// Standard 3-button media player controls: [skipToPrevious, play/pause, skipToNext].
   /// Removing MediaControl.stop eliminates the awkward wide-box layout and button
   /// crowding on Android devices, keeping the notification sleek, compact, and centered.
   List<MediaControl> _buildControls({required bool isPlaying}) {
     return [
-      MediaControl.skipToPrevious,
+      if (_hasPrevious) MediaControl.skipToPrevious,
       if (isPlaying) MediaControl.pause else MediaControl.play,
       MediaControl.skipToNext,
     ];
   }
+
+  List<int> get _compactActionIndices =>
+      _hasPrevious ? const [0, 1, 2] : const [0, 1];
 
   /// Broadcasts an optimistic playback state immediately without waiting for ExoPlayer
   /// stream events, providing instant visual feedback on button taps.
@@ -106,7 +121,8 @@ class CadmiumAudioHandler extends BaseAudioHandler with SeekHandler {
     required bool playing,
     AudioProcessingState? processingState,
   }) {
-    final effectiveProcessing = processingState ??
+    final effectiveProcessing =
+        processingState ??
         (playing ? AudioProcessingState.ready : AudioProcessingState.ready);
 
     _lastPlaying = playing;
@@ -116,8 +132,8 @@ class CadmiumAudioHandler extends BaseAudioHandler with SeekHandler {
     playbackState.add(
       PlaybackState(
         controls: _buildControls(isPlaying: playing),
-        systemActions: _kStandardSystemActions,
-        androidCompactActionIndices: const [0, 1, 2],
+        systemActions: _systemActions,
+        androidCompactActionIndices: _compactActionIndices,
         processingState: effectiveProcessing,
         playing: playing,
         updatePosition: _player.position,
@@ -141,21 +157,25 @@ class CadmiumAudioHandler extends BaseAudioHandler with SeekHandler {
     final currentPos = _player.position;
     final totalDur = _player.duration;
 
-    final audioProcessingState = const {
-      ProcessingState.idle: AudioProcessingState.idle,
-      ProcessingState.loading: AudioProcessingState.loading,
-      ProcessingState.buffering: AudioProcessingState.buffering,
-      ProcessingState.ready: AudioProcessingState.ready,
-      ProcessingState.completed: AudioProcessingState.completed,
-    }[processingState] ?? AudioProcessingState.idle;
+    final audioProcessingState =
+        const {
+          ProcessingState.idle: AudioProcessingState.idle,
+          ProcessingState.loading: AudioProcessingState.loading,
+          ProcessingState.buffering: AudioProcessingState.buffering,
+          ProcessingState.ready: AudioProcessingState.ready,
+          ProcessingState.completed: AudioProcessingState.completed,
+        }[processingState] ??
+        AudioProcessingState.idle;
 
     final now = DateTime.now();
     if (!force) {
-      final stateChanged = isPlaying != _lastPlaying ||
+      final stateChanged =
+          isPlaying != _lastPlaying ||
           audioProcessingState != _lastProcessingState ||
           (totalDur?.inMilliseconds != _lastDurationMs);
 
-      final posDiff = (currentPos.inMilliseconds - (_lastPositionMs ?? 0)).abs();
+      final posDiff = (currentPos.inMilliseconds - (_lastPositionMs ?? 0))
+          .abs();
       final timeDiff = now.difference(_lastBroadcastTime).inMilliseconds;
 
       // Throttle pure position updates to 1000ms.
@@ -173,19 +193,22 @@ class CadmiumAudioHandler extends BaseAudioHandler with SeekHandler {
     _lastDurationMs = totalDur?.inMilliseconds;
     _lastBroadcastTime = now;
 
-    final isActuallyPlaying = isPlaying && processingState == ProcessingState.ready;
+    final isActuallyPlaying =
+        isPlaying && processingState == ProcessingState.ready;
 
     playbackState.add(
       PlaybackState(
         controls: _buildControls(isPlaying: isPlaying),
-        systemActions: _kStandardSystemActions,
-        // In Android notifications, shows Previous, Play/Pause, and Next in compact mode
-        androidCompactActionIndices: const [0, 1, 2],
+        systemActions: _systemActions,
+        // In Android notifications, shows Previous (if available), Play/Pause, and Next in compact mode
+        androidCompactActionIndices: _compactActionIndices,
         processingState: audioProcessingState,
         playing: isPlaying,
         updatePosition: currentPos,
         bufferedPosition: _player.bufferedPosition,
-        speed: isActuallyPlaying ? (_player.speed > 0 ? _player.speed : 1.0) : 0.0,
+        speed: isActuallyPlaying
+            ? (_player.speed > 0 ? _player.speed : 1.0)
+            : 0.0,
         queueIndex: 0,
         repeatMode: _repeatMode,
         shuffleMode: _shuffleMode,
@@ -211,7 +234,8 @@ class CadmiumAudioHandler extends BaseAudioHandler with SeekHandler {
       }
     }
 
-    final effectiveDuration = duration ??
+    final effectiveDuration =
+        duration ??
         (song.durationSeconds != null && song.durationSeconds! > 0
             ? Duration(seconds: song.durationSeconds!)
             : mediaItem.value?.duration);
@@ -235,8 +259,8 @@ class CadmiumAudioHandler extends BaseAudioHandler with SeekHandler {
       processingState: isBuffering
           ? AudioProcessingState.buffering
           : (_player.playing
-              ? AudioProcessingState.ready
-              : AudioProcessingState.idle),
+                ? AudioProcessingState.ready
+                : AudioProcessingState.idle),
     );
   }
 
@@ -310,7 +334,8 @@ class CadmiumAudioHandler extends BaseAudioHandler with SeekHandler {
       onFastForward!();
     } else {
       final currentPos = _player.position;
-      final totalDur = mediaItem.value?.duration ?? _player.duration ?? Duration.zero;
+      final totalDur =
+          mediaItem.value?.duration ?? _player.duration ?? Duration.zero;
       final target = currentPos + const Duration(seconds: 10);
       if (totalDur > Duration.zero && target >= totalDur) {
         await skipToNext();
@@ -432,7 +457,9 @@ Future<CadmiumAudioHandler> initCadmiumAudioService() async {
       ),
     );
   } catch (e) {
-    debugPrint('[CadmiumAudioHandler] AudioService.init error (fallback to local handler): $e');
+    debugPrint(
+      '[CadmiumAudioHandler] AudioService.init error (fallback to local handler): $e',
+    );
     return CadmiumAudioHandler();
   }
 }

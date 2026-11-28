@@ -367,14 +367,24 @@ class YouTubeLikedSongsNotifier
 
   Future<void> fetchLikedSongs() async {
     if (!mounted) return;
-    state = const AsyncValue.loading();
+    if (!(state.hasValue && (state.value?.isNotEmpty ?? false))) {
+      state = const AsyncValue.loading();
+    }
     try {
-      final songs = await _musicService.getLikedSongs();
+      final songs = await _musicService.getLikedSongs(
+        onChunk: (chunk) {
+          if (mounted && chunk.isNotEmpty) {
+            state = AsyncValue.data(chunk);
+          }
+        },
+      );
       if (!mounted) return;
       state = AsyncValue.data(songs);
     } catch (e, st) {
       if (!mounted) return;
-      state = AsyncValue.error(e, st);
+      if (!(state.hasValue && (state.value?.isNotEmpty ?? false))) {
+        state = AsyncValue.error(e, st);
+      }
     }
   }
 }
@@ -470,7 +480,8 @@ final userAlbumsProvider = FutureProvider<List<AlbumItem>>((ref) async {
     ),
   );
 
-  for (final a in [...localSaved, ...ytAlbums]) {
+  final customUserAlbums = localSaved.where((a) => a.isCustom).toList();
+  for (final a in [...customUserAlbums, ...ytAlbums]) {
     if (a.id != 'LM' && a.id != 'VLLM' && !seen.contains(a.id)) {
       seen.add(a.id);
       result.add(a);

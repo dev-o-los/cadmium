@@ -411,12 +411,21 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     showAudioOutputModal(context, ref);
   }
 
-  void _showSongOptionsSheet(SongItem song) {
+  void _showSongOptionsSheet(
+    SongItem song, {
+    BuildContext? anchorContext,
+    Alignment? anchorAlignment,
+  }) {
     _cancelAutoHideTimer();
     if (_controlsAnimController.value < 1.0) {
       _controlsAnimController.forward();
     }
-    showTrackOptionsModal(context, ref, song);
+    showTrackOptionsModal(
+      anchorContext ?? context,
+      ref,
+      song,
+      anchorAlignment: anchorAlignment ?? Alignment.topRight,
+    );
   }
 
   @override
@@ -1149,10 +1158,14 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     required double headerTop,
     required bool isFavorite,
   }) {
-    final playingFromText =
-        (song.album != null && song.album!.trim().isNotEmpty)
-        ? 'Playing from ${song.album!.trim()}'
-        : 'Playing from ${song.artist.trim()}';
+    final playingFrom = ref.watch(playerProvider.select((s) => s.playingFrom));
+    final cleanAlbum = song.cleanAlbum;
+    final sourceLabel = (playingFrom != null &&
+            playingFrom.trim().isNotEmpty &&
+            SongItem.isValidAlbumName(playingFrom))
+        ? playingFrom.trim()
+        : (cleanAlbum ?? song.cleanArtist);
+    final playingFromText = 'Playing from $sourceLabel';
 
     return Positioned(
       top: 0,
@@ -1290,13 +1303,19 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                             ),
                           ),
                           const SizedBox(width: 8),
-                          _buildLiquidGlassButton(
-                            size: 36,
-                            onTap: () => _showSongOptionsSheet(song),
-                            icon: const AnimatedCupertinoIcon(
-                              icon: CupertinoIcons.ellipsis,
-                              color: Colors.white,
-                              size: 16,
+                          Builder(
+                            builder: (btnCtx) => _buildLiquidGlassButton(
+                              size: 36,
+                              onTap: () => _showSongOptionsSheet(
+                                song,
+                                anchorContext: btnCtx,
+                                anchorAlignment: Alignment.topRight,
+                              ),
+                              icon: const AnimatedCupertinoIcon(
+                                icon: CupertinoIcons.ellipsis,
+                                color: Colors.white,
+                                size: 16,
+                              ),
                             ),
                           ),
                         ],
@@ -1808,16 +1827,22 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           const SizedBox(width: 8),
 
           // Liquid Glass 3-dots Button
-          _buildLiquidGlassButton(
-            size: 36,
-            onTap: () {
-              _showSongOptionsSheet(song);
-              _cancelAutoHideTimer();
-            },
-            icon: const AnimatedCupertinoIcon(
-              icon: CupertinoIcons.ellipsis,
-              color: Colors.white,
-              size: 16,
+          Builder(
+            builder: (btnCtx) => _buildLiquidGlassButton(
+              size: 36,
+              onTap: () {
+                _showSongOptionsSheet(
+                  song,
+                  anchorContext: btnCtx,
+                  anchorAlignment: Alignment.centerRight,
+                );
+                _cancelAutoHideTimer();
+              },
+              icon: const AnimatedCupertinoIcon(
+                icon: CupertinoIcons.ellipsis,
+                color: Colors.white,
+                size: 16,
+              ),
             ),
           ),
         ],
@@ -2604,6 +2629,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         final showPauseIcon = ref.watch(
           playerProvider.select((s) => s.isPlaying),
         );
+        final hasPrevious = ref.watch(
+          playerProvider.select((s) => s.history.isNotEmpty),
+        );
         final isLoading = ref.watch(playerIsLoadingProvider);
         final isTestMode = Platform.environment.containsKey('FLUTTER_TEST');
 
@@ -2630,17 +2658,21 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              // Previous Track
+              // Previous Track (dimmed & disabled when no previous track is available)
               IconButton(
-                icon: const AnimatedCupertinoIcon(
+                icon: AnimatedCupertinoIcon(
                   icon: CupertinoIcons.backward_fill,
-                  color: Colors.white,
+                  color: hasPrevious
+                      ? Colors.white
+                      : Colors.white.withValues(alpha: 0.28),
                   size: 40,
                 ),
-                onPressed: () {
-                  notifier.skipPrevious();
-                  _resetAutoHideTimer();
-                },
+                onPressed: hasPrevious
+                    ? () {
+                        notifier.skipPrevious();
+                        _resetAutoHideTimer();
+                      }
+                    : null,
                 splashRadius: 30,
               ),
 

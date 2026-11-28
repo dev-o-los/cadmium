@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -15,16 +16,29 @@ import '../utils/playback_utils.dart';
 import 'animated_cupertino_icon.dart';
 import 'apple_pressable.dart';
 import 'explicit_badge.dart';
-import 'liquid_glass_bottom_bar.dart';
 import 'smooth_player_loader.dart';
 import 'wavify_cached_image.dart';
 
-/// Pure liquid glass preset for the mini player matching the bottom navigation buttons:
-/// - Inherits exact optical settings from the bottom bar dock [kLiquidBottomDockGlassSettings]
-///   (thickness: 30, blur: 3, chromaticAberration: 0.3, lightIntensity: 0.6,
-///   refractiveIndex: 1.59, saturation: 0.7, ambientStrength: 1, lightAngle: 0.75 * pi, glassColor: 0x3DFFFFFF)
-/// - Provides complete visual coherence and identical shader refraction across both dock and floating player.
-const kMiniPlayerGlassSettings = kLiquidBottomDockGlassSettings;
+/// Authentic Apple iOS 26 Liquid Glass preset for the mini player:
+/// Matches the bottom navigation dock with native paraxial rim refraction,
+/// subtle glassy frost cloudiness (blur: 10, frost: 0.14), and crisp specular highlights.
+const kMiniPlayerGlassSettings = LiquidGlassSettings(
+  thickness: 32,
+  blur: 10.0,
+  frost: 0.14,
+  chromaticAberration: 0.35,
+  lightIntensity: 1.4,
+  refractiveIndex: 1.24,
+  lensModel: GlassLensModel.paraxial,
+  fresnelStrength: 1.25,
+  rimLight: 0.45,
+  ambientStrength: 0.8,
+  ambientRim: 0.25,
+  saturation: 1.15,
+  lightAngle: 0.75 * math.pi,
+  glassColor: Color(0x28FFFFFF),
+  specularSharpness: GlassSpecularSharpness.sharp,
+);
 
 /// Floating Liquid Glass Mini Player inspired by Apple Music.
 /// Uses Riverpod for reactive playback state management, Cupertino icons, and zero-lag controls.
@@ -132,7 +146,7 @@ class PlayerControls extends ConsumerWidget {
       tween: ColorTween(
         begin: Colors.white.withValues(alpha: 0.08),
         end: dynamicColor != null
-            ? dynamicColor.withValues(alpha: 0.18)
+            ? dynamicColor.withValues(alpha: 0.14)
             : Colors.white.withValues(alpha: 0.08),
       ),
       duration: const Duration(milliseconds: 400),
@@ -298,7 +312,7 @@ class PlayerControls extends ConsumerWidget {
       tween: ColorTween(
         begin: Colors.white.withValues(alpha: 0.08),
         end: dynamicColor != null
-            ? dynamicColor.withValues(alpha: 0.18)
+            ? dynamicColor.withValues(alpha: 0.14)
             : Colors.white.withValues(alpha: 0.08),
       ),
       duration: const Duration(milliseconds: 450),

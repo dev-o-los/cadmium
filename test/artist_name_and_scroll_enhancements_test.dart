@@ -26,7 +26,9 @@ class MockArtistMusicService extends MusicService {
   }
 
   @override
-  Future<List<SongItem>> getLikedSongs() async {
+  Future<List<SongItem>> getLikedSongs({
+    void Function(List<SongItem> songsSoFar)? onChunk,
+  }) async {
     return [
       const SongItem(id: 'liked_1', title: 'Hold Up', artist: 'Kunwarr', durationSeconds: 180),
       const SongItem(id: 'liked_2', title: 'Starboy', artist: 'The Weeknd', durationSeconds: 230),

@@ -3467,11 +3467,73 @@ class MusicService {
       );
     }
 
+    // Ensure album artist matches the authoritative album metadata / tracklist
+    // (fixes mismatched artist names from Home / Top Picks cards).
+    String resolvedArtist = initialAlbum.artist.trim();
+    final cleanId = initialAlbum.id.trim();
+    final isSpecialCollection =
+        cleanId == 'LM' ||
+        cleanId == 'VLLM' ||
+        cleanId == 'liked_music' ||
+        cleanId.startsWith('PL') ||
+        cleanId.startsWith('VL');
+
+    if (!isSpecialCollection && tracks.isNotEmpty) {
+      final lowerInitial = resolvedArtist.toLowerCase();
+      final isGeneric =
+          resolvedArtist.isEmpty ||
+          lowerInitial == 'unknown artist' ||
+          lowerInitial == 'youtube music' ||
+          resolvedArtist.contains('•') ||
+          resolvedArtist.contains('·');
+      final matchesAnyTrack =
+          !isGeneric &&
+          tracks.any((t) {
+            final ta = t.cleanArtist.toLowerCase();
+            return ta.contains(lowerInitial) || lowerInitial.contains(ta);
+          });
+
+      if (isGeneric || !matchesAnyTrack) {
+        try {
+          if (cleanId.isNotEmpty) {
+            final albumFull = await _ytMusic.getAlbum(cleanId);
+            if (albumFull.artist.name.isNotEmpty) {
+              resolvedArtist = SongItem.sanitizeArtist(albumFull.artist.name);
+            }
+          }
+        } catch (_) {}
+
+        // If still generic or unmatched, derive the dominant track artist
+        final lowerResolved = resolvedArtist.toLowerCase();
+        final stillGeneric =
+            resolvedArtist.isEmpty ||
+            lowerResolved == 'unknown artist' ||
+            resolvedArtist.contains('•') ||
+            resolvedArtist.contains('·');
+        if (stillGeneric) {
+          final counts = <String, int>{};
+          for (final t in tracks) {
+            final a = t.cleanArtist;
+            if (a != 'Unknown Artist' && a.isNotEmpty) {
+              counts[a] = (counts[a] ?? 0) + 1;
+            }
+          }
+          if (counts.isNotEmpty) {
+            final topEntry = counts.entries.reduce(
+              (a, b) => a.value >= b.value ? a : b,
+            );
+            resolvedArtist = topEntry.key;
+          }
+        }
+      }
+    }
+
     final totalDuration = tracks.fold<int>(
       0,
       (sum, t) => sum + (t.durationSeconds ?? 0),
     );
     final updatedAlbum = initialAlbum.copyWith(
+      artist: resolvedArtist.isNotEmpty ? resolvedArtist : initialAlbum.artist,
       thumbnailUrl: artwork,
       trackCount: tracks.length,
       durationMinutes: totalDuration > 0 ? (totalDuration ~/ 60) : null,
@@ -3634,8 +3696,11 @@ class MusicService {
   }
 
   /// Fetches Liked Music ('LM' / 'VLLM') from the logged-in YouTube Music user account.
-  /// Follows continuation tokens up to 10 pages (~1,000 tracks).
-  Future<List<SongItem>> getLikedSongs() async {
+  /// Follows continuation tokens chunk-by-chunk up to 25 pages (~2,500 tracks)
+  /// and invokes [onChunk] after each page so the UI updates steadily with the real track count.
+  Future<List<SongItem>> getLikedSongs({
+    void Function(List<SongItem> songsSoFar)? onChunk,
+  }) async {
     if (!_isInitialized) {
       await initialize();
     }
@@ -3644,8 +3709,9 @@ class MusicService {
       final songs = <SongItem>[];
       final seenIds = <String>{};
 
-      void addSongs(dynamic root) {
-        if (root == null) return;
+      int addSongs(dynamic root) {
+        if (root == null) return 0;
+        var added = 0;
         final renderers = _collectRenderers(
           root,
           'musicResponsiveListItemRenderer',
@@ -3655,8 +3721,10 @@ class MusicService {
           if (s != null && !seenIds.contains(s.id)) {
             seenIds.add(s.id);
             songs.add(s);
+            added++;
           }
         }
+        return added;
       }
 
       // 1. Authenticated InnerTube request for VLLM (authoritative browse ID)
@@ -3672,16 +3740,32 @@ class MusicService {
 
         if (data != null) {
           addSongs(data);
+          if (songs.isNotEmpty) {
+            onChunk?.call(List<SongItem>.unmodifiable(songs));
+          }
 
-          // Follow 1 continuation token on initial sync for instant response (~100 songs)
-          final token = extractContinuationToken(data);
-          if (token != null && token.isNotEmpty) {
+          // Follow all continuation tokens steadily in chunks (up to 25 pages)
+          String? token = extractContinuationToken(data);
+          var page = 0;
+          while (token != null && token.isNotEmpty && page < 25) {
+            page++;
             try {
               final nextData = await browseContinuation(token);
-              if (nextData != null) {
-                addSongs(nextData);
+              if (nextData == null) break;
+              final added = addSongs(nextData);
+              if (added > 0) {
+                onChunk?.call(List<SongItem>.unmodifiable(songs));
               }
-            } catch (_) {}
+              final nextToken = extractContinuationToken(nextData);
+              if (nextToken == null || nextToken == token || added == 0) {
+                break;
+              }
+              token = nextToken;
+              // Brief yield between chunks so UI stays responsive
+              await Future<void>.delayed(const Duration(milliseconds: 60));
+            } catch (_) {
+              break;
+            }
           }
 
           if (songs.isNotEmpty) {
