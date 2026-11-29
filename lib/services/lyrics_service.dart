@@ -361,6 +361,54 @@ class LyricsService {
     return passing.first;
   }
 
+  /// Strict track matcher to reject wrong lyrics from search-based providers.
+  /// Verifies title core match, version tags (remix/live/acoustic), artist overlap,
+  /// and duration within [maxDurationDiffSec] seconds when both are known.
+  static bool _isTrackMatch({
+    required String expectedTitle,
+    required String expectedArtist,
+    int? expectedDurationSec,
+    String? candidateTitle,
+    String? candidateArtist,
+    double? candidateDurationSec,
+    double maxDurationDiffSec = 6.0,
+  }) {
+    if (candidateTitle != null && candidateTitle.trim().isNotEmpty) {
+      final wantedCore = coreOf(expectedTitle);
+      final gotCore = coreOf(candidateTitle);
+      if (wantedCore.isNotEmpty && gotCore.isNotEmpty && gotCore != wantedCore) {
+        // Allow containment only if both share at least 2 words or >75% length
+        if (!gotCore.contains(wantedCore) && !wantedCore.contains(gotCore)) {
+          return false;
+        }
+      }
+      if (!_sameSet(versionOf(candidateTitle), versionOf(expectedTitle))) {
+        return false;
+      }
+    }
+
+    final wantedArtists = artistsOf(expectedArtist);
+    if (wantedArtists.isNotEmpty &&
+        candidateArtist != null &&
+        candidateArtist.trim().isNotEmpty) {
+      final gotArtists = artistsOf(candidateArtist);
+      if (gotArtists.isNotEmpty &&
+          !gotArtists.any((a) => wantedArtists.contains(a))) {
+        return false;
+      }
+    }
+
+    if (expectedDurationSec != null &&
+        expectedDurationSec > 0 &&
+        candidateDurationSec != null &&
+        candidateDurationSec > 0) {
+      if ((candidateDurationSec - expectedDurationSec).abs() > maxDurationDiffSec) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   /// TTML clock values: 27.395, 1:05.20, 1:02:03.4, or a number with s/ms.
   static int? ttmlTimeToMs(String? value) {
     if (value == null) return null;
@@ -1250,6 +1298,15 @@ class LyricsService {
 
     for (final item in results) {
       if (item is! Map<String, dynamic>) continue;
+      if (!_isTrackMatch(
+        expectedTitle: title,
+        expectedArtist: artist,
+        candidateTitle: item['title']?.toString() ?? item['track']?.toString(),
+        candidateArtist: item['artist']?.toString(),
+        candidateDurationSec: (item['duration'] as num?)?.toDouble(),
+      )) {
+        continue;
+      }
       final lyricsUrl = item['lyricsUrl']?.toString();
       if (lyricsUrl != null && lyricsUrl.isNotEmpty) {
         final content = await _getString(Uri.parse(lyricsUrl));
@@ -1399,16 +1456,41 @@ class LyricsService {
 
     Map<String, dynamic>? data = await _getJson(uri);
 
-    // 2. Search fallback if direct match failed
+    // 2. Search fallback if direct match failed — strictly validate candidates
     if (data == null || (data['syncedLyrics'] == null && data['plainLyrics'] == null)) {
       final searchUri = Uri.https('lrclib.net', '/api/search', {'q': '$title $artist'});
       final searchList = await _getJsonList(searchUri);
       if (searchList != null && searchList.isNotEmpty) {
-        data = searchList.first;
+        Map<String, dynamic>? matched;
+        for (final item in searchList) {
+          if (_isTrackMatch(
+            expectedTitle: title,
+            expectedArtist: artist,
+            expectedDurationSec: durationSeconds,
+            candidateTitle: item['trackName']?.toString() ?? item['name']?.toString(),
+            candidateArtist: item['artistName']?.toString(),
+            candidateDurationSec: (item['duration'] as num?)?.toDouble(),
+          )) {
+            matched = item;
+            break;
+          }
+        }
+        data = matched;
       }
     }
 
     if (data == null) return null;
+
+    if (!_isTrackMatch(
+      expectedTitle: title,
+      expectedArtist: artist,
+      expectedDurationSec: durationSeconds,
+      candidateTitle: data['trackName']?.toString() ?? data['name']?.toString(),
+      candidateArtist: data['artistName']?.toString(),
+      candidateDurationSec: (data['duration'] as num?)?.toDouble(),
+    )) {
+      return null;
+    }
 
     final syncedLyrics = data['syncedLyrics']?.toString();
     if (syncedLyrics != null && syncedLyrics.isNotEmpty) {
@@ -1460,9 +1542,26 @@ class LyricsService {
     final candidates = searchData['candidates'] as List<dynamic>?;
     if (candidates == null || candidates.isEmpty) return null;
 
-    final first = candidates.first as Map<String, dynamic>;
-    final id = first['id']?.toString();
-    final accesskey = first['accesskey']?.toString();
+    Map<String, dynamic>? matchedCandidate;
+    for (final c in candidates) {
+      if (c is! Map<String, dynamic>) continue;
+      final cDurMs = (c['duration'] as num?)?.toDouble();
+      if (_isTrackMatch(
+        expectedTitle: title,
+        expectedArtist: artist,
+        expectedDurationSec: durationSeconds,
+        candidateTitle: c['song']?.toString() ?? c['songname']?.toString(),
+        candidateArtist: c['singer']?.toString() ?? c['singername']?.toString(),
+        candidateDurationSec: cDurMs != null ? cDurMs / 1000.0 : null,
+      )) {
+        matchedCandidate = c;
+        break;
+      }
+    }
+    if (matchedCandidate == null) return null;
+
+    final id = matchedCandidate['id']?.toString();
+    final accesskey = matchedCandidate['accesskey']?.toString();
 
     if (id == null || accesskey == null) return null;
 

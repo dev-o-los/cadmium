@@ -72,8 +72,8 @@ class _TopStatusBarBlurState extends State<TopStatusBarBlur> {
         ? 0.0
         : (rawProgress >= 0.999 ? 1.0 : Curves.easeOutCubic.transform(rawProgress));
 
-    // Throttles rebuilds during scrolling once clamped (0 or 1) or when change is minor
-    if ((eased - _lastProgress).abs() >= 0.02 ||
+    // Throttles rebuilds during scrolling to prevent recreating blur shaders every frame
+    if ((eased - _lastProgress).abs() >= 0.08 ||
         (eased == 1.0 && _lastProgress != 1.0) ||
         (eased == 0.0 && _lastProgress != 0.0)) {
       if (mounted) {

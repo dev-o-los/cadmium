@@ -223,11 +223,11 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
-      // Account modal sheet displays only user details, settings tile, and the single clean Log Out button
+      // Account modal sheet displays only user details and settings tile (Sign Out is in Settings)
       expect(find.text('Utkarsh Google'), findsOneWidget);
       expect(find.text('utkarsh@gmail.com'), findsOneWidget);
       expect(find.text('Settings'), findsOneWidget);
-      expect(find.text('Log Out'), findsOneWidget);
+      expect(find.text('Log Out'), findsNothing);
 
       // Verify removed items
       expect(find.text('Sync Library & Home Feed'), findsNothing);

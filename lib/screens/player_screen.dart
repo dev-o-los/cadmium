@@ -1099,8 +1099,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                   Color.lerp(Colors.black, const Color(0x88000000), dissolveFactor)!,
                   Color.lerp(Colors.black, const Color(0x28000000), dissolveFactor)!,
                   Color.lerp(Colors.black, const Color(0x00000000), dissolveFactor)!,
+                  Color.lerp(Colors.black, const Color(0x00000000), dissolveFactor)!,
                 ],
-                stops: const [0.0, 0.65, 0.78, 0.88, 0.96, 1.0],
+                stops: const [0.0, 0.62, 0.75, 0.86, 0.94, 0.985, 1.0],
               ).createShader(bounds);
             },
             blendMode: BlendMode.dstIn,
@@ -2658,33 +2659,53 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              // Previous Track (dimmed & disabled when no previous track is available)
-              IconButton(
-                icon: AnimatedCupertinoIcon(
-                  icon: CupertinoIcons.backward_fill,
-                  color: hasPrevious
-                      ? Colors.white
-                      : Colors.white.withValues(alpha: 0.28),
-                  size: 40,
-                ),
-                onPressed: hasPrevious
+              // Previous Track with tactile spring scale, fade animation & haptic feedback
+              ApplePressable(
+                onTap: hasPrevious
                     ? () {
+                        HapticFeedback.lightImpact();
                         notifier.skipPrevious();
                         _resetAutoHideTimer();
                       }
                     : null,
-                splashRadius: 30,
+                pressedScale: 0.86,
+                child: Container(
+                  width: 56,
+                  height: 56,
+                  alignment: Alignment.center,
+                  child: AnimatedOpacity(
+                    duration: const Duration(milliseconds: 220),
+                    opacity: hasPrevious ? 1.0 : 0.28,
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 200),
+                      transitionBuilder: (child, animation) => FadeTransition(
+                        opacity: animation,
+                        child: ScaleTransition(
+                          scale: Tween<double>(begin: 0.85, end: 1.0).animate(animation),
+                          child: child,
+                        ),
+                      ),
+                      child: AnimatedCupertinoIcon(
+                        key: ValueKey('prev_btn_$hasPrevious'),
+                        icon: CupertinoIcons.backward_fill,
+                        color: Colors.white,
+                        size: 40,
+                      ),
+                    ),
+                  ),
+                ),
               ),
 
-              const SizedBox(width: 44),
+              const SizedBox(width: 40),
 
-              // Main Play / Pause button with responsive spring physics & smooth loading indicator
+              // Main Play / Pause button with responsive spring physics, fade/scale & haptic feedback
               ApplePressable(
                 onTap: () {
+                  HapticFeedback.mediumImpact();
                   notifier.togglePlayPause();
                   _resetAutoHideTimer();
                 },
-                pressedScale: 0.90,
+                pressedScale: 0.86,
                 child: Container(
                   width: 72,
                   height: 72,
@@ -2697,7 +2718,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                       return FadeTransition(
                         opacity: animation,
                         child: ScaleTransition(
-                          scale: Tween<double>(begin: 0.80, end: 1.0).animate(
+                          scale: Tween<double>(begin: 0.78, end: 1.0).animate(
                             CurvedAnimation(
                               parent: animation,
                               curve: Curves.easeOutBack,
@@ -2717,20 +2738,26 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                 ),
               ),
 
-              const SizedBox(width: 44),
+              const SizedBox(width: 40),
 
-              // Next Track
-              IconButton(
-                icon: const AnimatedCupertinoIcon(
-                  icon: CupertinoIcons.forward_fill,
-                  color: Colors.white,
-                  size: 40,
-                ),
-                onPressed: () {
+              // Next Track with tactile spring scale, fade animation & haptic feedback
+              ApplePressable(
+                onTap: () {
+                  HapticFeedback.lightImpact();
                   notifier.skipNext();
                   _resetAutoHideTimer();
                 },
-                splashRadius: 30,
+                pressedScale: 0.86,
+                child: Container(
+                  width: 56,
+                  height: 56,
+                  alignment: Alignment.center,
+                  child: const AnimatedCupertinoIcon(
+                    icon: CupertinoIcons.forward_fill,
+                    color: Colors.white,
+                    size: 40,
+                  ),
+                ),
               ),
             ],
           ),

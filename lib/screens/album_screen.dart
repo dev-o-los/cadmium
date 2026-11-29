@@ -1388,17 +1388,12 @@ class _AlbumScreenState extends ConsumerState<AlbumScreen> {
                                                 fit: BoxFit.cover,
                                                 borderRadius:
                                                     BorderRadius.circular(8),
-                                                placeholder: const AppShimmer(
-                                                  baseColor: Color(0x22FFFFFF),
-                                                  highlightColor:
-                                                      Color(0x44FFFFFF),
-                                                  child: ShimmerBox(
-                                                    width: 44,
-                                                    height: 44,
-                                                    borderRadius:
-                                                        BorderRadius.all(
-                                                      Radius.circular(8),
-                                                    ),
+                                                placeholder: Container(
+                                                  width: 44,
+                                                  height: 44,
+                                                  decoration: BoxDecoration(
+                                                    color: Colors.white.withValues(alpha: 0.08),
+                                                    borderRadius: BorderRadius.circular(8),
                                                   ),
                                                 ),
                                               ),

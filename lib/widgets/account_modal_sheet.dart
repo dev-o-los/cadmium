@@ -119,7 +119,7 @@ void showAccountModalSheet(BuildContext context, WidgetRef ref) {
                   const AppleSheetDivider(indent: 0, endIndent: 0),
                   const SizedBox(height: 4),
 
-                  // Actions Group: Settings & Log Out
+                  // Actions Group: Settings (Log Out is kept exclusively in Settings)
                   AppleSheetGroup(
                     children: [
                       AppleSheetActionTile(
@@ -138,15 +138,6 @@ void showAccountModalSheet(BuildContext context, WidgetRef ref) {
                               builder: (context) => const SettingsScreen(),
                             ),
                           );
-                        },
-                      ),
-                      const AppleSheetDivider(),
-                      AppleSheetActionTile(
-                        icon: CupertinoIcons.arrow_right_square,
-                        title: 'Log Out',
-                        onTap: () {
-                          Navigator.pop(modalCtx);
-                          ref.read(authProvider.notifier).signOut();
                         },
                       ),
                     ],

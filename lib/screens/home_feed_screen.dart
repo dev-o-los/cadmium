@@ -548,17 +548,34 @@ class _HomeFeedScreenState extends ConsumerState<HomeFeedScreen> {
       child: ApplePressable(
         onTap: () {
           if (hero.album != null) {
-            final isSingle = hero.album!.type.toLowerCase() == 'single';
+            var album = hero.album!;
+            if (album.artist.trim().isEmpty ||
+                album.artist.toLowerCase() == 'unknown artist') {
+              final derived = hero.artist?.name ??
+                  hero.subtitle
+                      .replaceFirst(RegExp(r'^(New from|Featuring)\s+', caseSensitive: false), '')
+                      .trim();
+              if (derived.isNotEmpty) {
+                album = album.copyWith(artist: derived);
+              }
+            }
+            final isSingle = album.type.toLowerCase() == 'single';
             if (isSingle && hero.playTrack != null) {
+              var track = hero.playTrack!;
+              if (track.artist.trim().isEmpty ||
+                  track.artist.toLowerCase() == 'unknown artist') {
+                track = track.copyWith(artist: album.artist);
+              }
               playSong(
                 context,
                 ref,
-                hero.playTrack!,
+                track,
+                playingFrom: album.title,
                 forceReload: true,
                 autoOpenPlayer: true,
               );
             } else {
-              openAlbumScreen(context, hero.album!);
+              openAlbumScreen(context, album);
             }
           } else if (hero.artist != null) {
             openArtistScreen(
@@ -570,10 +587,21 @@ class _HomeFeedScreenState extends ConsumerState<HomeFeedScreen> {
           } else if (hero.playlist != null) {
             openPlaylistScreen(context, ref, hero.playlist!);
           } else if (hero.playTrack != null) {
+            var track = hero.playTrack!;
+            if (track.artist.trim().isEmpty ||
+                track.artist.toLowerCase() == 'unknown artist') {
+              final derived = hero.subtitle
+                  .replaceFirst(RegExp(r'^(New from|Featuring)\s+', caseSensitive: false), '')
+                  .trim();
+              if (derived.isNotEmpty) {
+                track = track.copyWith(artist: derived);
+              }
+            }
             playSong(
               context,
               ref,
-              hero.playTrack!,
+              track,
+              playingFrom: hero.title,
               forceReload: true,
               autoOpenPlayer: true,
             );

@@ -232,6 +232,7 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
   int _lastPositionEmitMs = -1000;
   int _lastSavedPositionSec = -1;
   String? _recentCommittedSongId;
+  String? _lastCompletedSongId;
 
   PlayerNotifier(this._ref)
     : _audioHandler = _ref.read(cadmiumAudioHandlerProvider),
@@ -362,6 +363,11 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
           processing == ProcessingState.loading;
 
       if (processing == ProcessingState.completed) {
+        final completedId = state.currentSong?.id;
+        // Guard against duplicate completed events for the same track
+        if (completedId != null && _lastCompletedSongId == completedId) {
+          return;
+        }
         // Guard against premature stream EOF (e.g. network blip or socket dropped mid-song)
         final currentPos = _audioPlayer.position;
         final totalDur = state.duration;
@@ -378,7 +384,9 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
           return;
         }
 
+        _lastCompletedSongId = completedId;
         if (state.loopMode == LoopMode.one) {
+          _lastCompletedSongId = null;
           seek(Duration.zero);
           play();
         } else {
@@ -413,8 +421,8 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
     });
 
     _positionSub = _audioPlayer.positionStream.listen((pos) {
-      // Guard against stale position packets arriving during asynchronous seek transitions
-      if (_pendingSeekPosition != null) {
+      // Guard against stale position packets arriving during stream resolution or seek transitions
+      if (_pendingSeekPosition != null || state.isResolvingStream) {
         return;
       }
 
@@ -664,6 +672,8 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
     _pendingSeekPosition = null;
     _seekGeneration++;
     _recentCommittedSongId = null;
+    _lastCompletedSongId = null;
+    _lastSavedPositionSec = -1;
 
     // Immediately stop previous audio playback
     try {
@@ -846,8 +856,18 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
         }
       }
 
-      await _audioPlayer.setAudioSource(audioSource, preload: true);
+      await _audioPlayer.setAudioSource(
+        audioSource,
+        initialPosition: Duration.zero,
+        preload: true,
+      );
       if (!mounted) return;
+
+      // Ensure playback always starts from 0:00 (fixes ExoPlayer resuming mid-track on queue advance)
+      if (_audioPlayer.position > const Duration(milliseconds: 500)) {
+        await _audioPlayer.seek(Duration.zero);
+        if (!mounted) return;
+      }
 
       // Stream resolution is completed once audio source is loaded
       if (requestId == _currentStreamRequestId &&

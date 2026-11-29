@@ -2433,14 +2433,24 @@ class MusicService {
     });
 
     final best = candidates.first;
-    final bestAlbum = best['album'] as AlbumItem;
-    final bestArtistName = best['artistName'] as String;
+    final rawAlbum = best['album'] as AlbumItem;
+    final bestArtistName = (best['artistName'] as String).trim();
     final bestYear = best['year'] as int;
+
+    final resolvedArtist =
+        (bestArtistName.isNotEmpty &&
+                bestArtistName.toLowerCase() != 'unknown artist')
+            ? bestArtistName
+            : rawAlbum.artist;
+    final bestAlbum = (rawAlbum.artist.trim().isEmpty ||
+            rawAlbum.artist.toLowerCase() == 'unknown artist')
+        ? rawAlbum.copyWith(artist: resolvedArtist)
+        : rawAlbum;
 
     return HeroCardItem(
       id: 'hero_release_${bestAlbum.id}',
       title: bestAlbum.title,
-      subtitle: 'New from $bestArtistName',
+      subtitle: 'New from $resolvedArtist',
       caption:
           '${bestAlbum.type} • ${bestYear > 0 ? bestYear : DateTime.now().year}',
       imageUrl: bestAlbum.thumbnailUrl,
