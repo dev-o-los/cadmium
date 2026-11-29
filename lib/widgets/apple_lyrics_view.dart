@@ -562,7 +562,7 @@ class _AppleLyricsViewState extends State<AppleLyricsView>
 
   Widget _buildTopLyricsHeader() {
     return Padding(
-      padding: const EdgeInsets.only(left: 20, right: 20, top: 2, bottom: 6),
+      padding: const EdgeInsets.only(left: 16, right: 16, top: 2, bottom: 6),
       child: ApplePressable(
         onTap: () => _showSourcesSheet(context),
         pressedScale: 0.95,

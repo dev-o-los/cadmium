@@ -2659,8 +2659,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              // Previous Track with tactile spring scale, fade animation & haptic feedback
-              ApplePressable(
+              // Previous Track with leftward directional nudge, tactile spring scale & haptic feedback
+              _TransportSkipButton(
+                icon: CupertinoIcons.backward_fill,
+                direction: -1.0,
+                enabled: hasPrevious,
                 onTap: hasPrevious
                     ? () {
                         HapticFeedback.lightImpact();
@@ -2668,37 +2671,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                         _resetAutoHideTimer();
                       }
                     : null,
-                pressedScale: 0.86,
-                child: Container(
-                  width: 56,
-                  height: 56,
-                  alignment: Alignment.center,
-                  child: AnimatedOpacity(
-                    duration: const Duration(milliseconds: 220),
-                    opacity: hasPrevious ? 1.0 : 0.28,
-                    child: AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 200),
-                      transitionBuilder: (child, animation) => FadeTransition(
-                        opacity: animation,
-                        child: ScaleTransition(
-                          scale: Tween<double>(begin: 0.85, end: 1.0).animate(animation),
-                          child: child,
-                        ),
-                      ),
-                      child: AnimatedCupertinoIcon(
-                        key: ValueKey('prev_btn_$hasPrevious'),
-                        icon: CupertinoIcons.backward_fill,
-                        color: Colors.white,
-                        size: 40,
-                      ),
-                    ),
-                  ),
-                ),
               ),
 
               const SizedBox(width: 40),
 
-              // Main Play / Pause button with responsive spring physics, fade/scale & haptic feedback
+              // Main Play / Pause button with blur fade-in/fade-out, spring scale & haptic feedback
               ApplePressable(
                 onTap: () {
                   HapticFeedback.mediumImpact();
@@ -2711,21 +2688,39 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                   height: 72,
                   alignment: Alignment.center,
                   child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 260),
+                    duration: const Duration(milliseconds: 280),
                     switchInCurve: Curves.easeOutCubic,
                     switchOutCurve: Curves.easeInCubic,
                     transitionBuilder: (child, animation) {
-                      return FadeTransition(
-                        opacity: animation,
-                        child: ScaleTransition(
-                          scale: Tween<double>(begin: 0.78, end: 1.0).animate(
-                            CurvedAnimation(
-                              parent: animation,
-                              curve: Curves.easeOutBack,
+                      return AnimatedBuilder(
+                        animation: animation,
+                        builder: (context, innerChild) {
+                          final double blurSigma =
+                              ((1.0 - animation.value) * 6.0).clamp(0.0, 6.0);
+                          Widget content = FadeTransition(
+                            opacity: animation,
+                            child: ScaleTransition(
+                              scale: Tween<double>(begin: 0.82, end: 1.0).animate(
+                                CurvedAnimation(
+                                  parent: animation,
+                                  curve: Curves.easeOutBack,
+                                ),
+                              ),
+                              child: innerChild,
                             ),
-                          ),
-                          child: child,
-                        ),
+                          );
+                          if (blurSigma > 0.05) {
+                            content = ImageFiltered(
+                              imageFilter: ui.ImageFilter.blur(
+                                sigmaX: blurSigma,
+                                sigmaY: blurSigma,
+                              ),
+                              child: content,
+                            );
+                          }
+                          return content;
+                        },
+                        child: child,
                       );
                     },
                     child: SizedBox(
@@ -2740,24 +2735,16 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
 
               const SizedBox(width: 40),
 
-              // Next Track with tactile spring scale, fade animation & haptic feedback
-              ApplePressable(
+              // Next Track with rightward directional nudge, tactile spring scale & haptic feedback
+              _TransportSkipButton(
+                icon: CupertinoIcons.forward_fill,
+                direction: 1.0,
+                enabled: true,
                 onTap: () {
                   HapticFeedback.lightImpact();
                   notifier.skipNext();
                   _resetAutoHideTimer();
                 },
-                pressedScale: 0.86,
-                child: Container(
-                  width: 56,
-                  height: 56,
-                  alignment: Alignment.center,
-                  child: const AnimatedCupertinoIcon(
-                    icon: CupertinoIcons.forward_fill,
-                    color: Colors.white,
-                    size: 40,
-                  ),
-                ),
               ),
             ],
           ),
@@ -2781,67 +2768,80 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           playerProvider.select((s) => s.isAutoplay),
         );
 
-        return Container(
-          height: 42,
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(21),
-            border: Border.all(
-              color: Colors.white.withValues(alpha: 0.14),
-              width: 0.8,
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(22),
+          child: Container(
+            height: 44,
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.13),
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(
+                color: Colors.white.withValues(alpha: 0.16),
+                width: 0.6,
+              ),
             ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _buildQueueDockSegment(
-                icon: AnimatedCupertinoIcon(
-                  icon: CupertinoIcons.shuffle,
-                  color: isShuffle
-                      ? Colors.white
-                      : Colors.white.withValues(alpha: 0.55),
-                  size: 20,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _buildQueueDockSegment(
+                  icon: AnimatedCupertinoIcon(
+                    icon: CupertinoIcons.shuffle,
+                    color: isShuffle
+                        ? Colors.white
+                        : Colors.white.withValues(alpha: 0.68),
+                    size: 19,
+                  ),
+                  isSelected: isShuffle,
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    notifier.toggleShuffle();
+                    _resetAutoHideTimer();
+                  },
                 ),
-                isSelected: isShuffle,
-                onTap: () {
-                  notifier.toggleShuffle();
-                  _resetAutoHideTimer();
-                },
-              ),
-              const SizedBox(width: 3),
-              _buildQueueDockSegment(
-                icon: AnimatedCupertinoIcon(
-                  icon: loopMode == LoopMode.one
-                      ? CupertinoIcons.repeat_1
-                      : CupertinoIcons.repeat,
-                  color: loopMode != LoopMode.off
-                      ? Colors.white
-                      : Colors.white.withValues(alpha: 0.55),
-                  size: 20,
+                Container(
+                  width: 0.6,
+                  height: 24,
+                  color: Colors.white.withValues(alpha: 0.16),
                 ),
-                isSelected: loopMode != LoopMode.off,
-                onTap: () {
-                  notifier.cycleLoopMode();
-                  _resetAutoHideTimer();
-                },
-              ),
-              const SizedBox(width: 3),
-              _buildQueueDockSegment(
-                icon: AnimatedCupertinoIcon(
-                  icon: CupertinoIcons.infinite,
-                  color: isAutoplay
-                      ? Colors.white
-                      : Colors.white.withValues(alpha: 0.55),
-                  size: 20,
+                _buildQueueDockSegment(
+                  icon: AnimatedCupertinoIcon(
+                    icon: loopMode == LoopMode.one
+                        ? CupertinoIcons.repeat_1
+                        : CupertinoIcons.repeat,
+                    color: loopMode != LoopMode.off
+                        ? Colors.white
+                        : Colors.white.withValues(alpha: 0.68),
+                    size: 19,
+                  ),
+                  isSelected: loopMode != LoopMode.off,
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    notifier.cycleLoopMode();
+                    _resetAutoHideTimer();
+                  },
                 ),
-                isSelected: isAutoplay,
-                onTap: () {
-                  notifier.toggleAutoplay();
-                  _resetAutoHideTimer();
-                },
-              ),
-            ],
+                Container(
+                  width: 0.6,
+                  height: 24,
+                  color: Colors.white.withValues(alpha: 0.16),
+                ),
+                _buildQueueDockSegment(
+                  icon: AnimatedCupertinoIcon(
+                    icon: CupertinoIcons.infinite,
+                    color: isAutoplay
+                        ? Colors.white
+                        : Colors.white.withValues(alpha: 0.68),
+                    size: 20,
+                  ),
+                  isSelected: isAutoplay,
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    notifier.toggleAutoplay();
+                    _resetAutoHideTimer();
+                  },
+                ),
+              ],
+            ),
           ),
         );
       },
@@ -2855,17 +2855,17 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   }) {
     return ApplePressable(
       onTap: onTap,
-      pressedScale: 0.90,
-      borderRadius: BorderRadius.circular(16),
+      pressedScale: 0.92,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
         curve: Curves.easeOutCubic,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        width: 60,
+        height: 44,
+        alignment: Alignment.center,
         decoration: BoxDecoration(
           color: isSelected
-              ? Colors.white.withValues(alpha: 0.26)
+              ? Colors.white.withValues(alpha: 0.24)
               : Colors.transparent,
-          borderRadius: BorderRadius.circular(16),
         ),
         child: icon,
       ),
@@ -3003,6 +3003,95 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         CupertinoIcons.music_note,
         color: Colors.white38,
         size: size > 48 ? 26 : 22,
+      ),
+    );
+  }
+}
+
+/// Skip button (Previous / Next) that animates with a directional horizontal nudge
+/// (-1.0 for leftward previous, +1.0 for rightward next) when tapped.
+class _TransportSkipButton extends StatefulWidget {
+  final IconData icon;
+  final double direction;
+  final bool enabled;
+  final VoidCallback? onTap;
+
+  const _TransportSkipButton({
+    required this.icon,
+    required this.direction,
+    required this.enabled,
+    this.onTap,
+  });
+
+  @override
+  State<_TransportSkipButton> createState() => _TransportSkipButtonState();
+}
+
+class _TransportSkipButtonState extends State<_TransportSkipButton>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<double> _nudgeAnimation;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 280),
+    );
+    _nudgeAnimation = TweenSequence<double>([
+      TweenSequenceItem(
+        tween: Tween<double>(begin: 0.0, end: 1.0)
+            .chain(CurveTween(curve: Curves.easeOutCubic)),
+        weight: 38,
+      ),
+      TweenSequenceItem(
+        tween: Tween<double>(begin: 1.0, end: 0.0)
+            .chain(CurveTween(curve: Curves.easeOutBack)),
+        weight: 62,
+      ),
+    ]).animate(_controller);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _handleTap() {
+    if (!widget.enabled || widget.onTap == null) return;
+    _controller.forward(from: 0.0);
+    widget.onTap!();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ApplePressable(
+      onTap: widget.enabled ? _handleTap : null,
+      pressedScale: 0.86,
+      child: Container(
+        width: 56,
+        height: 56,
+        alignment: Alignment.center,
+        child: AnimatedOpacity(
+          duration: const Duration(milliseconds: 220),
+          opacity: widget.enabled ? 1.0 : 0.28,
+          child: AnimatedBuilder(
+            animation: _nudgeAnimation,
+            builder: (context, child) {
+              return Transform.translate(
+                offset: Offset(_nudgeAnimation.value * widget.direction * 10.0, 0),
+                child: child,
+              );
+            },
+            child: AnimatedCupertinoIcon(
+              icon: widget.icon,
+              color: Colors.white,
+              size: 40,
+            ),
+          ),
+        ),
       ),
     );
   }

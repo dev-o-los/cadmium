@@ -6,7 +6,7 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'constants/app_colors.dart';
 import 'constants/apple_typography.dart';
-import 'screens/splash_screen.dart';
+import 'screens/home_screen.dart';
 import 'services/artwork_cache_service.dart';
 import 'services/audio_cache_service.dart';
 import 'services/home_cache_service.dart';
@@ -127,7 +127,7 @@ class AurumApp extends StatelessWidget {
           ),
         ),
       ),
-      home: const SplashScreen(),
+      home: const HomeScreen(),
     );
   }
 }
