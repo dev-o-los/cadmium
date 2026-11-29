@@ -2897,22 +2897,25 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
               // Center Pill Dock for Shuffle, Repeat, Infinity
               _buildPlaybackCapsuleDock(),
 
-              // Queue Active Card (taps to return to Now Playing)
+              // Queue Active Card (taps to return to Now Playing) - Apple Music bright frosted pill
               ApplePressable(
-                onTap: () => _switchMode(PlayerViewMode.nowPlaying),
-                borderRadius: BorderRadius.circular(14),
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  _switchMode(PlayerViewMode.nowPlaying);
+                },
+                pressedScale: 0.90,
+                borderRadius: BorderRadius.circular(12),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 8,
-                  ),
+                  width: 44,
+                  height: 38,
+                  alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.22),
-                    borderRadius: BorderRadius.circular(14),
+                    color: Colors.white.withValues(alpha: 0.85),
+                    borderRadius: BorderRadius.circular(12),
                   ),
                   child: const AnimatedCupertinoIcon(
                     icon: CupertinoIcons.list_bullet,
-                    color: Colors.white,
+                    color: Color(0xFF1C1C1E),
                     size: 22,
                   ),
                 ),
