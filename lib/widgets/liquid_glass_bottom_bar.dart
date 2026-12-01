@@ -8,24 +8,24 @@ import 'animated_cupertino_icon.dart';
 
 /// BitChord-matched Apple iOS 26 Liquid Glass preset for the bottom navigation dock:
 /// Deep dark-tinted glass (`#121212` at 40% alpha), vivid backdrop vibrancy (`saturation: 1.5`),
-/// crisp lens refraction (`blur: 8.0`, `frost: 0.0`, `chromaticAberration: 0.55`),
-/// and sharp directional specular rim highlights.
+/// crisp lens refraction (`blur: 8.0`, `frost: 0.0`), and a delicate 0.5dp-style rim highlight
+/// matching BitChord's `Highlight(width = 0.5.dp, alpha = 0.5f)`.
 const kLiquidBottomDockGlassSettings = LiquidGlassSettings(
-  thickness: 36,
+  thickness: 24,
   blur: 8.0,
   frost: 0.0,
-  chromaticAberration: 0.55,
-  lightIntensity: 1.6,
-  refractiveIndex: 1.28,
+  chromaticAberration: 0.35,
+  lightIntensity: 0.55,
+  refractiveIndex: 1.24,
   lensModel: GlassLensModel.paraxial,
-  fresnelStrength: 1.45,
-  rimLight: 0.55,
-  ambientStrength: 0.85,
-  ambientRim: 0.35,
+  fresnelStrength: 0.35,
+  rimLight: 0.18,
+  ambientStrength: 0.40,
+  ambientRim: 0.10,
   saturation: 1.5,
   lightAngle: 0.75 * math.pi,
   glassColor: Color(0x66121212),
-  specularSharpness: GlassSpecularSharpness.sharp,
+  specularSharpness: GlassSpecularSharpness.medium,
 );
 
 /// Floating Liquid Glass Bottom Navigation Dock using official [GlassTabBar.minimizable]

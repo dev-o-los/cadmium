@@ -156,23 +156,23 @@ void showTrackOptionsModal(
   );
 }
 
-/// BitChord-matched Liquid Glass preset with dark tint, vivid vibrancy, and crisp lens refraction.
+/// BitChord-matched Liquid Glass preset with dark tint, vivid vibrancy, and delicate rim.
 const kTrackMenuGlassSettings = LiquidGlassSettings(
-  thickness: 34,
+  thickness: 24,
   blur: 10.0,
   frost: 0.0,
-  chromaticAberration: 0.45,
-  lightIntensity: 1.5,
-  refractiveIndex: 1.28,
+  chromaticAberration: 0.35,
+  lightIntensity: 0.55,
+  refractiveIndex: 1.24,
   lensModel: GlassLensModel.paraxial,
-  fresnelStrength: 1.4,
-  rimLight: 0.5,
-  ambientStrength: 0.85,
-  ambientRim: 0.3,
+  fresnelStrength: 0.35,
+  rimLight: 0.18,
+  ambientStrength: 0.40,
+  ambientRim: 0.10,
   saturation: 1.4,
   lightAngle: 0.75 * math.pi,
   glassColor: Color(0x73121212),
-  specularSharpness: GlassSpecularSharpness.sharp,
+  specularSharpness: GlassSpecularSharpness.medium,
 );
 
 class _TrackMenuCard extends ConsumerWidget {
