@@ -6,24 +6,25 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'animated_cupertino_icon.dart';
 
-/// Authentic Apple iOS 26 Liquid Glass preset for the bottom navigation dock:
-/// Combines native paraxial rim refraction (thickness: 32, refractiveIndex: 1.24),
-/// subtle glassy frost cloudiness (blur: 10, frost: 0.14), and crisp specular rim highlights.
+/// BitChord-matched Apple iOS 26 Liquid Glass preset for the bottom navigation dock:
+/// Deep dark-tinted glass (`#121212` at 40% alpha), vivid backdrop vibrancy (`saturation: 1.5`),
+/// crisp lens refraction (`blur: 8.0`, `frost: 0.0`, `chromaticAberration: 0.55`),
+/// and sharp directional specular rim highlights.
 const kLiquidBottomDockGlassSettings = LiquidGlassSettings(
-  thickness: 32,
-  blur: 10.0,
-  frost: 0.14,
-  chromaticAberration: 0.35,
-  lightIntensity: 1.4,
-  refractiveIndex: 1.24,
+  thickness: 36,
+  blur: 8.0,
+  frost: 0.0,
+  chromaticAberration: 0.55,
+  lightIntensity: 1.6,
+  refractiveIndex: 1.28,
   lensModel: GlassLensModel.paraxial,
-  fresnelStrength: 1.25,
-  rimLight: 0.45,
-  ambientStrength: 0.8,
-  ambientRim: 0.25,
-  saturation: 1.15,
+  fresnelStrength: 1.45,
+  rimLight: 0.55,
+  ambientStrength: 0.85,
+  ambientRim: 0.35,
+  saturation: 1.5,
   lightAngle: 0.75 * math.pi,
-  glassColor: Color(0x28FFFFFF),
+  glassColor: Color(0x66121212),
   specularSharpness: GlassSpecularSharpness.sharp,
 );
 
@@ -92,29 +93,29 @@ class LiquidGlassBottomBar extends StatelessWidget {
       bottomAccessoryEnabled: bottomAccessory != null,
       bottomAccessoryHeight: 52.0,
       bottomAccessorySpacing: 5.0,
-      barHeight: 58.0,
+      barHeight: 62.0,
       minimizedBarHeight: 52.0,
-      horizontalPadding: 20.0,
+      horizontalPadding: 19.0,
       verticalPadding: 8.0,
       spacing: 8.0,
-      barBorderRadius: 29.0,
+      barBorderRadius: 31.0,
       selectedIconColor: Colors.white,
-      unselectedIconColor: const Color(0xB3FFFFFF),
+      unselectedIconColor: const Color(0xA6FFFFFF),
       selectedLabelColor: Colors.white,
-      unselectedLabelColor: const Color(0xB3FFFFFF),
+      unselectedLabelColor: const Color(0xA6FFFFFF),
       selectedLabelStyle: const TextStyle(
         color: Colors.white,
-        fontSize: 11,
+        fontSize: 10,
         fontWeight: FontWeight.w600,
-        letterSpacing: -0.2,
+        letterSpacing: 0.3,
       ),
       unselectedLabelStyle: const TextStyle(
-        color: Color(0xB3FFFFFF),
-        fontSize: 11,
+        color: Color(0xA6FFFFFF),
+        fontSize: 10,
         fontWeight: FontWeight.w500,
-        letterSpacing: -0.2,
+        letterSpacing: 0.3,
       ),
-      indicatorColor: Colors.white.withValues(alpha: 0.22),
+      indicatorColor: Colors.white.withValues(alpha: 0.14),
     );
   }
 }

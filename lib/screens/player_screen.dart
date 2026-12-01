@@ -15,6 +15,7 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import '../constants/app_colors.dart';
 import '../constants/apple_typography.dart';
 import '../models/song_item.dart';
+import '../providers/auth_provider.dart';
 import '../providers/favorites_provider.dart';
 import '../providers/player_provider.dart';
 import '../services/artwork_color_service.dart';
@@ -1166,7 +1167,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             SongItem.isValidAlbumName(playingFrom))
         ? playingFrom.trim()
         : (cleanAlbum ?? song.cleanArtist);
-    final playingFromText = 'Playing from $sourceLabel';
+    final playingFromText = sourceLabel.toLowerCase().endsWith('radio')
+        ? 'Playing $sourceLabel'
+        : 'Playing from $sourceLabel';
 
     return Positioned(
       top: 0,
@@ -2952,16 +2955,46 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                 ),
               ),
 
-              // Speaker Button (Audio Output Route)
-              IconButton(
-                icon: const AnimatedCupertinoIcon(
-                  icon: CupertinoIcons.speaker_2_fill,
-                  color: Colors.white60,
-                  size: 24,
-                ),
-                onPressed: () {
-                  _showAudioRouteModal();
-                  _cancelAutoHideTimer();
+              // Speaker Button (Audio Output Route) with active device label
+              Builder(
+                builder: (context) {
+                  final account = ref.watch(authProvider);
+                  final connectedDevice = ref.watch(
+                    playerProvider.select((s) => s.connectedDevice),
+                  );
+                  final outputLabel = connectedDevice.isSpeaker
+                      ? (account?.phoneDeviceLabel ?? 'Phone Speaker')
+                      : connectedDevice.name;
+                  return GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () {
+                      _showAudioRouteModal();
+                      _cancelAutoHideTimer();
+                    },
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                          child: AnimatedCupertinoIcon(
+                            icon: CupertinoIcons.speaker_2_fill,
+                            color: Colors.white60,
+                            size: 24,
+                          ),
+                        ),
+                        Text(
+                          outputLabel,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white54,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
                 },
               ),
 

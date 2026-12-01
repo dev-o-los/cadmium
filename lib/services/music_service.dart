@@ -5744,6 +5744,111 @@ class MusicService {
     return (moods: parsedMoods, genres: parsedGenres);
   }
 
+  /// Fetches real tracks for a Mood/Genre radio station from YouTube Music InnerTube.
+  Future<List<SongItem>> getMoodRadioTracks(
+    String moodTitle, {
+    String? params,
+  }) async {
+    if (!_isInitialized) {
+      await initialize();
+    }
+
+    // Resolve params from argument or curated metadata if available
+    String? resolvedParams = params;
+    if (resolvedParams == null || resolvedParams.isEmpty) {
+      final lower = moodTitle.toLowerCase();
+      for (final entry in curatedMoodMetadata.entries) {
+        if (entry.key.toLowerCase() == lower) {
+          resolvedParams = entry.value.params;
+          break;
+        }
+      }
+    }
+
+    // 1. Browse FEmusic_moods_and_genres_category if params are available
+    if (resolvedParams != null && resolvedParams.isNotEmpty) {
+      try {
+        dynamic res;
+        if (_currentAccount != null) {
+          res = await postInnerTube(
+            'browse',
+            bodyExtras: {
+              'browseId': 'FEmusic_moods_and_genres_category',
+              'params': resolvedParams,
+            },
+          );
+        }
+        res ??= await _ytMusic.constructRequest(
+          'browse',
+          body: {
+            'browseId': 'FEmusic_moods_and_genres_category',
+            'params': resolvedParams,
+          },
+        );
+
+        if (res is Map) {
+          final twoRowItems = _collectRenderers(res, 'musicTwoRowItemRenderer');
+          final playlistIds = <String>[];
+          for (final item in twoRowItems) {
+            final browseId =
+                item['navigationEndpoint']?['browseEndpoint']?['browseId']
+                    as String?;
+            if (browseId != null &&
+                (browseId.startsWith('VL') ||
+                    browseId.startsWith('PL') ||
+                    browseId.startsWith('RD'))) {
+              playlistIds.add(browseId);
+            }
+          }
+
+          if (playlistIds.isNotEmpty) {
+            // Pick from top playlists for fresh radio variety
+            final candidates = playlistIds.take(3).toList()..shuffle();
+            for (final pid in candidates) {
+              final tracks = await getPlaylistTracks(pid);
+              if (tracks.isNotEmpty) return tracks;
+            }
+          }
+
+          // Check if category page directly returned song renderers
+          final songRenderers = _collectRenderers(
+            res,
+            'musicResponsiveListItemRenderer',
+          );
+          final directSongs = <SongItem>[];
+          for (final r in songRenderers) {
+            final s = parseSongFromRenderer(r);
+            if (s != null && s.id.isNotEmpty) directSongs.add(s);
+          }
+          if (directSongs.isNotEmpty) return directSongs;
+        }
+      } catch (e) {
+        debugPrint('[MusicService] getMoodRadioTracks category error: $e');
+      }
+    }
+
+    // 2. Fallback: search playlists for this mood on YouTube Music
+    try {
+      final playlists = await searchPlaylists('$moodTitle mood music');
+      for (final pl in playlists.take(2)) {
+        final tracks = await getPlaylistTracks(pl.id);
+        if (tracks.isNotEmpty) return tracks;
+      }
+    } catch (e) {
+      debugPrint('[MusicService] getMoodRadioTracks playlist search error: $e');
+    }
+
+    // 3. Final fallback: search songs directly for this mood
+    try {
+      final songs = await searchSongs('$moodTitle mood music');
+      if (songs.isNotEmpty) return songs;
+    } catch (e) {
+      debugPrint('[MusicService] getMoodRadioTracks song search error: $e');
+    }
+
+    return [];
+  }
+
   /// Fetches lyrics using either lrc.red (Apple Music TTML / word-synced) or YouTube Music.
   Future<LyricsResult> getLyricsWithMetadata({
     required String videoId,

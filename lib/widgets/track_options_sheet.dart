@@ -156,17 +156,22 @@ void showTrackOptionsModal(
   );
 }
 
-/// Authentic Liquid Glass preset with frosted glass blur matching the bottom navigation dock.
+/// BitChord-matched Liquid Glass preset with dark tint, vivid vibrancy, and crisp lens refraction.
 const kTrackMenuGlassSettings = LiquidGlassSettings(
-  thickness: 28,
-  blur: 24,
-  chromaticAberration: 0.25,
-  lightIntensity: 0.75,
-  refractiveIndex: 1.25,
-  saturation: 0.8,
-  ambientStrength: 1,
+  thickness: 34,
+  blur: 10.0,
+  frost: 0.0,
+  chromaticAberration: 0.45,
+  lightIntensity: 1.5,
+  refractiveIndex: 1.28,
+  lensModel: GlassLensModel.paraxial,
+  fresnelStrength: 1.4,
+  rimLight: 0.5,
+  ambientStrength: 0.85,
+  ambientRim: 0.3,
+  saturation: 1.4,
   lightAngle: 0.75 * math.pi,
-  glassColor: Color(0x22FFFFFF),
+  glassColor: Color(0x73121212),
   specularSharpness: GlassSpecularSharpness.sharp,
 );
 

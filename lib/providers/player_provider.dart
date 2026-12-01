@@ -1537,6 +1537,35 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
     await playSong(song, forceReload: true);
   }
 
+  /// Starts playing a mood/genre station with radio (autoplay) automatically enabled.
+  Future<void> startMoodRadio({
+    required String moodTitle,
+    required List<SongItem> tracks,
+  }) async {
+    if (tracks.isEmpty) return;
+    final shuffled = List<SongItem>.from(tracks)..shuffle();
+    final first = shuffled.first;
+    final remaining = shuffled.skip(1).toList();
+
+    ++_autoplayRequestId;
+    state = state.copyWith(
+      isAutoplay: true,
+      autoplayQueue: const [],
+      isLoadingAutoplay: true,
+    );
+
+    await playSong(
+      first,
+      contextQueue: remaining,
+      originalTracklist: shuffled,
+      playingFrom: '$moodTitle Radio',
+      forceReload: true,
+    );
+
+    // Pre-populate radio continuation queue so playback never stops after playlist ends
+    _fetchAutoplayQueue(first);
+  }
+
   DateTime? _lastPreviousTapTime;
 
   void skipPrevious() {

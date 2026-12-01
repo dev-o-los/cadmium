@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -16,29 +15,12 @@ import '../utils/playback_utils.dart';
 import 'animated_cupertino_icon.dart';
 import 'apple_pressable.dart';
 import 'explicit_badge.dart';
+import 'liquid_glass_bottom_bar.dart';
 import 'smooth_player_loader.dart';
 import 'wavify_cached_image.dart';
 
-/// Authentic Apple iOS 26 Liquid Glass preset for the mini player:
-/// Matches the bottom navigation dock with native paraxial rim refraction,
-/// subtle glassy frost cloudiness (blur: 10, frost: 0.14), and crisp specular highlights.
-const kMiniPlayerGlassSettings = LiquidGlassSettings(
-  thickness: 32,
-  blur: 10.0,
-  frost: 0.14,
-  chromaticAberration: 0.35,
-  lightIntensity: 1.4,
-  refractiveIndex: 1.24,
-  lensModel: GlassLensModel.paraxial,
-  fresnelStrength: 1.25,
-  rimLight: 0.45,
-  ambientStrength: 0.8,
-  ambientRim: 0.25,
-  saturation: 1.15,
-  lightAngle: 0.75 * math.pi,
-  glassColor: Color(0x28FFFFFF),
-  specularSharpness: GlassSpecularSharpness.sharp,
-);
+/// BitChord-matched Liquid Glass preset shared with the bottom navigation dock.
+const kMiniPlayerGlassSettings = kLiquidBottomDockGlassSettings;
 
 /// Floating Liquid Glass Mini Player inspired by Apple Music.
 /// Uses Riverpod for reactive playback state management, Cupertino icons, and zero-lag controls.

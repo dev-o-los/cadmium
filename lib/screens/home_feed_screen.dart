@@ -29,6 +29,8 @@ import '../widgets/app_shimmer.dart';
 import '../widgets/track_options_sheet.dart';
 import '../widgets/wavify_cached_image.dart';
 import '../widgets/wavify_logo.dart';
+import '../widgets/mood_card.dart';
+import 'moods_grid_screen.dart';
 
 /// The Home Feed Tab screen featuring YouTube Music personalized top picks,
 /// recents, mood cards, albums & singles, music videos, quick picks, and discover carousels.
@@ -44,6 +46,19 @@ class HomeFeedScreen extends ConsumerStatefulWidget {
 
 class _HomeFeedScreenState extends ConsumerState<HomeFeedScreen> {
   late final ScrollController _scrollController;
+  String? _loadingMoodTitle;
+
+  Future<void> _onTapMood(MoodDefinition mood) async {
+    if (_loadingMoodTitle != null) return;
+    setState(() => _loadingMoodTitle = mood.title);
+    try {
+      await startMoodRadioFromDefinition(context, ref, mood);
+    } finally {
+      if (mounted) {
+        setState(() => _loadingMoodTitle = null);
+      }
+    }
+  }
 
   @override
   void initState() {
@@ -1327,14 +1342,7 @@ class _HomeFeedScreenState extends ConsumerState<HomeFeedScreen> {
     BuildContext context,
     List<MusicCategory> moods,
   ) {
-    final moodDefs = [
-      (title: 'Energy', color: const Color(0xFF00D26A), icon: 'lightning'),
-      (title: 'Relax', color: const Color(0xFF3FA9F5), icon: 'zen'),
-      (title: 'Feeling Blue', color: const Color(0xFF2B4CDE), icon: 'vortex'),
-      (title: 'Workout', color: const Color(0xFFFF453A), icon: 'workout'),
-      (title: 'Focus', color: const Color(0xFF5E5CE6), icon: 'focus'),
-      (title: 'Party', color: const Color(0xFFAF52DE), icon: 'party'),
-    ];
+    final featuredMoods = kAllMoodDefinitions.take(7).toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1347,7 +1355,11 @@ class _HomeFeedScreenState extends ConsumerState<HomeFeedScreen> {
               const Text('Find Your Mood', style: AppleTypography.sectionTitle),
               GestureDetector(
                 onTap: () {
-                  widget.onNavigateToTab?.call(1); // Switch to Explore Tab
+                  Navigator.of(context).push(
+                    CupertinoPageRoute(
+                      builder: (_) => const MoodsGridScreen(),
+                    ),
+                  );
                 },
                 child: const Text(
                   'Show all',
@@ -1361,54 +1373,22 @@ class _HomeFeedScreenState extends ConsumerState<HomeFeedScreen> {
             ],
           ),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 12),
         SizedBox(
-          height: 175,
+          height: 184,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            itemCount: moodDefs.length,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            itemCount: featuredMoods.length,
             separatorBuilder: (context, index) => const SizedBox(width: 12),
             itemBuilder: (context, index) {
-              final mood = moodDefs[index];
+              final mood = featuredMoods[index];
               return RepaintBoundary(
-                child: ApplePressable(
-                  onTap: () {
-                    widget.onSearch?.call(mood.title);
-                  },
-                  borderRadius: BorderRadius.circular(18),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        width: 136,
-                        height: 136,
-                        decoration: BoxDecoration(
-                          color: mood.color,
-                          borderRadius: BorderRadius.circular(18),
-                        ),
-                        child: Stack(
-                          children: [
-                            const Positioned(
-                              top: 10,
-                              right: 10,
-                              child: WavifyLogo(size: 16),
-                            ),
-                            Center(child: _buildMoodIcon(mood.icon)),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        mood.title,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ],
-                  ),
+                child: MoodCard(
+                  mood: mood,
+                  size: 146,
+                  isLoading: _loadingMoodTitle == mood.title,
+                  onTap: () => _onTapMood(mood),
                 ),
               );
             },

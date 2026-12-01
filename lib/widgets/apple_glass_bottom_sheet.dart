@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../constants/apple_typography.dart';
 import '../models/audio_device_item.dart';
+import '../providers/auth_provider.dart';
 import '../providers/player_provider.dart';
 import 'apple_pressable.dart';
 
@@ -237,6 +238,7 @@ void showAudioOutputModal(BuildContext context, WidgetRef ref) {
           final devices = ref.watch(
             playerProvider.select((s) => s.availableAudioDevices),
           );
+          final account = ref.watch(authProvider);
           double localVolume = volume;
 
           // Find phone speaker or build default
@@ -248,6 +250,11 @@ void showAudioOutputModal(BuildContext context, WidgetRef ref) {
               category: OutputDeviceCategory.speaker,
             ),
           );
+          final phoneLabel =
+              account?.phoneDeviceLabel ??
+              (phoneDevice.name.isNotEmpty
+                  ? phoneDevice.name
+                  : 'Phone Speaker');
 
           // Find connected bluetooth/accessory device if present
           final externalDevice = devices.firstWhere(
@@ -275,7 +282,7 @@ void showAudioOutputModal(BuildContext context, WidgetRef ref) {
                   const Padding(
                     padding: EdgeInsets.only(left: 4, bottom: 16),
                     child: Text(
-                      'Audio Output',
+                      'Audio output',
                       style: TextStyle(
                         color: Colors.white,
                         fontSize: 22,
@@ -285,16 +292,14 @@ void showAudioOutputModal(BuildContext context, WidgetRef ref) {
                     ),
                   ),
 
-                  // Card 1: Phone Device Card
+                  // Card 1: User's Phone Device Card
                   _buildOutputCard(
                     leadingIcon: const Icon(
                       Icons.phone_android_rounded,
                       color: Colors.white,
                       size: 22,
                     ),
-                    title: phoneDevice.name.isNotEmpty
-                        ? phoneDevice.name
-                        : 'Phone Speaker',
+                    title: phoneLabel,
                     subtitle: isPhoneSelected ? 'Playing here' : null,
                     trailing: isPhoneSelected
                         ? const Icon(
@@ -308,17 +313,19 @@ void showAudioOutputModal(BuildContext context, WidgetRef ref) {
                     },
                   ),
 
-                  // Card 2: Connected Audio Device Card
+                  // Card 2: Speaker / Connected Audio Source Card
                   _buildOutputCard(
-                    leadingIcon: const Icon(
-                      CupertinoIcons.waveform_path,
+                    leadingIcon: Icon(
+                      externalDevice.icon,
                       color: Colors.white,
                       size: 22,
                     ),
                     title: externalDevice.name.isNotEmpty
                         ? externalDevice.name
-                        : 'Bluetooth Audio',
-                    subtitle: isExternalSelected ? 'Playing here' : null,
+                        : 'Speaker Source',
+                    subtitle: isExternalSelected
+                        ? 'Playing here'
+                        : externalDevice.subtitle,
                     trailing: isExternalSelected
                         ? const Icon(
                             Icons.check_rounded,

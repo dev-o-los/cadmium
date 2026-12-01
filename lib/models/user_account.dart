@@ -72,6 +72,38 @@ class UserAccount {
     return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
   }
 
+  /// Extracts the user's first name from displayName or attached email ID.
+  String get firstName {
+    final cleanName = displayName.trim();
+    if (cleanName.isNotEmpty &&
+        cleanName.toLowerCase() != 'you' &&
+        cleanName.toLowerCase() != 'google user') {
+      final first = cleanName.split(RegExp(r'\s+')).first;
+      if (first.isNotEmpty) {
+        return first[0].toUpperCase() + first.substring(1);
+      }
+    }
+
+    final cleanEmail = email.trim();
+    if (cleanEmail.contains('@')) {
+      final localPart = cleanEmail.split('@').first;
+      final tokens = localPart.split(RegExp(r'[._\-\d]+'));
+      for (final token in tokens) {
+        if (token.isNotEmpty) {
+          return token[0].toUpperCase() + token.substring(1);
+        }
+      }
+    }
+    return '';
+  }
+
+  /// Returns e.g. "Utkarsh's Phone" when a user name/email is attached.
+  String get phoneDeviceLabel {
+    final name = firstName;
+    if (name.isEmpty) return 'Phone Speaker';
+    return "$name's Phone";
+  }
+
   UserAccount copyWith({
     String? id,
     String? displayName,

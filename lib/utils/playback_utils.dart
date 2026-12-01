@@ -6,13 +6,16 @@ import '../constants/app_colors.dart';
 import '../models/album_item.dart';
 import '../models/artist_item.dart';
 import '../models/hero_card_item.dart';
+import '../models/music_category.dart';
 import '../models/playlist_item.dart';
 import '../models/song_item.dart';
+import '../providers/home_data_provider.dart';
 import '../providers/music_service_provider.dart';
 import '../providers/player_provider.dart';
 import '../screens/album_screen.dart';
 import '../screens/artist_screen.dart';
 import '../screens/player_screen.dart';
+import '../widgets/mood_card.dart';
 
 /// Shows a floating dark Apple Music-style snackbar with the provided message.
 void showWavifySnackBar(BuildContext context, String message) {
@@ -203,6 +206,61 @@ void openAlbumScreen(BuildContext context, AlbumItem album) {
     context,
     _FadePageRoute(builder: (_) => AlbumScreen(album: album)),
   );
+}
+
+/// Fetches real tracks for a mood from YouTube Music InnerTube and starts
+/// playing its radio station with autoplay enabled.
+Future<void> startMoodRadioFromDefinition(
+  BuildContext context,
+  WidgetRef ref,
+  MoodDefinition mood,
+) async {
+  final homeData = ref.read(homeDataProvider).valueOrNull;
+  final allApiCategories = <MusicCategory>[
+    ...?homeData?.moods,
+    ...?homeData?.genres,
+  ];
+
+  String? params;
+  final candidates = [
+    mood.title.toLowerCase(),
+    ...mood.innerTubeKeys.map((k) => k.toLowerCase()),
+  ];
+  for (final key in candidates) {
+    for (final cat in allApiCategories) {
+      if (cat.title.trim().toLowerCase() == key &&
+          cat.params != null &&
+          cat.params!.isNotEmpty) {
+        params = cat.params;
+        break;
+      }
+    }
+    if (params != null) break;
+  }
+
+  final musicService = ref.read(musicServiceProvider);
+  final tracks = await musicService.getMoodRadioTracks(
+    mood.title,
+    params: params,
+  );
+
+  if (tracks.isEmpty) {
+    if (context.mounted) {
+      showWavifySnackBar(
+        context,
+        'Could not load ${mood.title} Radio. Please try again.',
+      );
+    }
+    return;
+  }
+
+  await ref
+      .read(playerProvider.notifier)
+      .startMoodRadio(moodTitle: mood.title, tracks: tracks);
+
+  if (context.mounted) {
+    openPlayerScreen(context);
+  }
 }
 
 /// Opens a playlist as a full-page [AlbumScreen] using an [AlbumItem] wrapper,
