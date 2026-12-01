@@ -12,9 +12,12 @@
   </p>
 
   <p align="center">
-    <a href="https://github.com/dev-o-los/cadmium/releases/latest">
-      <img src="https://img.shields.io/badge/Download-Latest_APK-E10600?style=for-the-badge&logo=android&logoColor=white" alt="Download Latest APK" />
+    <a href="https://github.com/dev-o-los/cadmium/releases/latest/download/cadmium-latest.apk">
+      <img src="https://img.shields.io/badge/⬇️_Download_Latest_APK-Direct_Download-E10600?style=for-the-badge&logo=android&logoColor=white" alt="Download Latest APK" height="44" />
     </a>
+  </p>
+
+  <p align="center">
     <a href="https://github.com/dev-o-los/cadmium/releases/latest">
       <img src="https://img.shields.io/badge/Releases-Changelog-black?style=for-the-badge&logo=github&logoColor=white" alt="Releases Changelog" />
     </a>
@@ -84,12 +87,12 @@ The buttons and links below navigate to the official GitHub Releases where you c
 
 | Package | Version | Architecture | Download Link |
 | :--- | :--- | :--- | :--- |
-| **Latest Cadmium APK** | **v1.0.4** | `arm64-v8a`, `armeabi-v7a`, `x86_64` | [**Download cadmium-v1.0.4.apk**](https://github.com/dev-o-los/cadmium/releases/download/v1.0.4/cadmium-v1.0.4.apk) |
+| **Latest Cadmium APK** | **Latest Release** | `arm64-v8a`, `armeabi-v7a`, `x86_64` | [**Direct Download (cadmium-latest.apk)**](https://github.com/dev-o-los/cadmium/releases/latest/download/cadmium-latest.apk) |
 | **GitHub Releases** | All Versions | Universal | [**View Latest Release Page**](https://github.com/dev-o-los/cadmium/releases/latest) |
 
 </div>
 
-> 💡 **Tip:** Official release binaries are exclusively named **`cadmium-v<version>.apk`** (e.g., `cadmium-v1.0.4.apk`). Visiting the [GitHub Releases](https://github.com/dev-o-los/cadmium/releases/latest) page will always redirect you directly to the latest release notes and assets.
+> 💡 **Tip:** Clicking **Download Latest APK** above always downloads the latest release binary (`cadmium-latest.apk`) directly. Versioned binaries (`cadmium-v<version>.apk`) and release notes are also available on the [GitHub Releases](https://github.com/dev-o-los/cadmium/releases/latest) page.
 
 ---
 
@@ -98,7 +101,7 @@ The buttons and links below navigate to the official GitHub Releases where you c
 Follow these quick steps to get Cadmium running on your phone in under a minute:
 
 1. **Download the APK**:
-   Tap [**Download cadmium-v1.0.4.apk**](https://github.com/dev-o-los/cadmium/releases/download/v1.0.4/cadmium-v1.0.4.apk) or open the [GitHub Releases](https://github.com/dev-o-los/cadmium/releases/latest) page and select the latest `cadmium-v*.apk` under **Assets**.
+   Tap [**Download Latest APK**](https://github.com/dev-o-los/cadmium/releases/latest/download/cadmium-latest.apk) at the top of this page (or open [GitHub Releases](https://github.com/dev-o-los/cadmium/releases/latest) and select `cadmium-v*.apk` under **Assets**).
 2. **Confirm Download**:
    If your browser displays *"File might be harmful"* (standard Android warning for apps downloaded outside Google Play), tap **Download anyway**.
 3. **Allow Installation**:

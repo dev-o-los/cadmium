@@ -66,8 +66,6 @@ class _ApplePressableState extends State<ApplePressable> {
 
   @override
   Widget build(BuildContext context) {
-    final effectiveRadius = widget.borderRadius ?? BorderRadius.circular(10);
-
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTapDown: (widget.onTap != null || widget.onLongPress != null) ? _handleTapDown : null,
@@ -86,15 +84,7 @@ class _ApplePressableState extends State<ApplePressable> {
         scale: _isPressed ? widget.pressedScale : 1.0,
         duration: widget.animationDuration,
         curve: Curves.easeOutCubic,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: effectiveRadius,
-            color: _isPressed
-                ? (widget.pressedColor ?? const Color(0x14FFFFFF))
-                : const Color(0x00000000),
-          ),
-          child: widget.child,
-        ),
+        child: widget.child,
       ),
     );
   }

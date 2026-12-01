@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../constants/app_colors.dart';
 import '../constants/apple_typography.dart';
@@ -50,47 +50,43 @@ class SettingsScreen extends ConsumerStatefulWidget {
 }
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
-  static const String _autoUpdateKey = 'settings_auto_check_updates';
-
   bool _highQualityAudio = true;
   bool _wifiOnly = false;
   bool _gaplessPlayback = true;
-  bool _autoCheckUpdates = true;
   String _appVersion = '1.0.6';
 
   @override
   void initState() {
     super.initState();
-    _loadSettingsAndVersion();
+    _loadVersion();
   }
 
-  Future<void> _loadSettingsAndVersion() async {
+  Future<void> _loadVersion() async {
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final autoCheck = prefs.getBool(_autoUpdateKey) ?? true;
       final fullVersion = await AppUpdateService.instance.getFullVersionString();
-
       if (mounted) {
         setState(() {
-          _autoCheckUpdates = autoCheck;
           _appVersion = fullVersion;
         });
-
-        if (autoCheck) {
-          final state = ref.read(updateProvider);
-          if (state.status == UpdateStatus.idle) {
-            ref.read(updateProvider.notifier).checkForUpdate(userInitiated: false);
-          }
-        }
       }
     } catch (_) {}
   }
 
-  Future<void> _saveAutoCheckSetting(bool value) async {
+  Future<void> _openExternalUrl(String url) async {
     try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool(_autoUpdateKey, value);
-    } catch (_) {}
+      final uri = Uri.parse(url);
+      final launched = await launchUrl(
+        uri,
+        mode: LaunchMode.externalApplication,
+      );
+      if (!launched && mounted) {
+        showWavifySnackBar(context, 'Could not open link');
+      }
+    } catch (_) {
+      if (mounted) {
+        showWavifySnackBar(context, 'Could not open link');
+      }
+    }
   }
 
   @override
@@ -228,8 +224,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             )
                           else
                             _buildSettingsTile(
-                              icon: CupertinoIcons.person_crop_circle_fill,
-                              badgeColor: const Color(0xFFFA2D48),
+                              icon: CupertinoIcons.person_crop_circle,
                               title: 'Sign In to Cadmium',
                               subtitle: 'Sync YouTube Music library & likes',
                               onTap: () {
@@ -250,17 +245,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       _buildSettingsGroup(
                         children: [
                           _buildUpdateTile(updateState),
-                          _buildDivider(),
-                          _buildSwitchTile(
-                            icon: CupertinoIcons.arrow_2_circlepath,
-                            badgeColor: const Color(0xFF5E5CE6),
-                            title: 'Automatic Checks',
-                            value: _autoCheckUpdates,
-                            onChanged: (val) {
-                              setState(() => _autoCheckUpdates = val);
-                              _saveAutoCheckSetting(val);
-                            },
-                          ),
                         ],
                       ),
                       const SizedBox(height: 26),
@@ -270,8 +254,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       _buildSettingsGroup(
                         children: [
                           _buildSwitchTile(
-                            icon: CupertinoIcons.hifispeaker_fill,
-                            badgeColor: const Color(0xFFFA2D48),
+                            icon: CupertinoIcons.hifispeaker,
                             title: 'High Quality Audio',
                             subtitle: '256 kbps AAC / Opus streaming',
                             value: _highQualityAudio,
@@ -280,7 +263,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           _buildDivider(),
                           _buildSwitchTile(
                             icon: CupertinoIcons.wifi,
-                            badgeColor: const Color(0xFF30D158),
                             title: 'Stream over Wi-Fi Only',
                             value: _wifiOnly,
                             onChanged: (val) => setState(() => _wifiOnly = val),
@@ -288,10 +270,49 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           _buildDivider(),
                           _buildSwitchTile(
                             icon: CupertinoIcons.infinite,
-                            badgeColor: const Color(0xFFFF9F0A),
                             title: 'Gapless Playback',
                             value: _gaplessPlayback,
                             onChanged: (val) => setState(() => _gaplessPlayback = val),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 26),
+
+                      // Support the Project
+                      _buildSectionHeader('SUPPORT'),
+                      _buildSettingsGroup(
+                        children: [
+                          _buildSettingsTile(
+                            icon: CupertinoIcons.heart,
+                            iconWidget: FaIcon(
+                              FontAwesomeIcons.mugHot,
+                              color: Colors.white.withValues(alpha: 0.88),
+                              size: 17,
+                            ),
+                            title: 'Support via Kulhad',
+                            subtitle: 'UPI, Google Pay, PhonePe & Cards',
+                            trailing: Icon(
+                              CupertinoIcons.arrow_up_right,
+                              color: Colors.white.withValues(alpha: 0.35),
+                              size: 16,
+                            ),
+                            onTap: () => _openExternalUrl(
+                              'https://kulhad.co/dev-o-los',
+                            ),
+                          ),
+                          _buildDivider(),
+                          _buildSettingsTile(
+                            icon: CupertinoIcons.creditcard,
+                            title: 'Donate via Dodo Payments',
+                            subtitle: 'International Cards, Apple Pay & Google Pay',
+                            trailing: Icon(
+                              CupertinoIcons.arrow_up_right,
+                              color: Colors.white.withValues(alpha: 0.35),
+                              size: 16,
+                            ),
+                            onTap: () => _openExternalUrl(
+                              'https://checkout.dodopayments.com/buy/pdt_0NrTW9aQdCEh8sKInIuN5?quantity=1',
+                            ),
                           ),
                         ],
                       ),
@@ -302,32 +323,33 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       _buildSettingsGroup(
                         children: [
                           _buildSettingsTile(
-                            icon: CupertinoIcons.info,
-                            badgeColor: const Color(0xFF636366),
+                            icon: CupertinoIcons.info_circle,
                             title: 'Version',
                             trailing: Text(
                               _appVersion,
-                              style: TextStyle(
-                                color: Colors.white.withValues(alpha: 0.50),
+                              style: AppleTypography.cardSubtitle.copyWith(
                                 fontSize: 15,
-                                fontWeight: FontWeight.w400,
                               ),
                             ),
                           ),
                           _buildDivider(),
                           _buildSettingsTile(
                             icon: CupertinoIcons.chevron_left_slash_chevron_right,
-                            iconWidget: const FaIcon(
+                            iconWidget: FaIcon(
                               FontAwesomeIcons.github,
-                              color: Colors.white,
-                              size: 15,
+                              color: Colors.white.withValues(alpha: 0.88),
+                              size: 18,
                             ),
-                            badgeColor: const Color(0xFF3A3A3C),
-                            title: 'GitHub Releases',
-                            subtitle: 'dev-o-los/cadmium',
-                            onTap: () {
-                              ref.read(updateProvider.notifier).openReleasePage();
-                            },
+                            title: 'GitHub',
+                            subtitle: 'github.com/dev-o-los/cadmium',
+                            trailing: Icon(
+                              CupertinoIcons.arrow_up_right,
+                              color: Colors.white.withValues(alpha: 0.35),
+                              size: 16,
+                            ),
+                            onTap: () => _openExternalUrl(
+                              'https://github.com/dev-o-los/cadmium',
+                            ),
                           ),
                         ],
                       ),
@@ -528,7 +550,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
         child: Row(
           children: [
-            _buildIconBadge(icon, const Color(0xFF0A84FF)),
+            _buildIconSlot(icon),
             const SizedBox(width: 14),
             Expanded(
               child: Column(
@@ -547,11 +569,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   const SizedBox(height: 2),
                   Text(
                     subtitle,
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.52),
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w400,
-                    ),
+                    style: AppleTypography.cardSubtitle.copyWith(fontSize: 12.5),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -585,36 +603,29 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 
-  Widget _buildIconBadge(
-    IconData icon,
-    Color backgroundColor, {
-    double iconSize = 16,
+  Widget _buildIconSlot(
+    IconData icon, {
+    double iconSize = 20,
     Widget? iconWidget,
   }) {
-    return Container(
-      width: 30,
-      height: 30,
-      decoration: BoxDecoration(
-        color: backgroundColor,
-        borderRadius: BorderRadius.circular(8),
+    return SizedBox(
+      width: 28,
+      height: 28,
+      child: Center(
+        child: iconWidget ??
+            Icon(
+              icon,
+              color: Colors.white.withValues(alpha: 0.88),
+              size: iconSize,
+            ),
       ),
-      alignment: Alignment.center,
-      child: iconWidget ?? Icon(icon, color: Colors.white, size: iconSize),
     );
   }
 
   Widget _buildSectionHeader(String title) {
     return Padding(
       padding: const EdgeInsets.only(left: 16, bottom: 8),
-      child: Text(
-        title,
-        style: TextStyle(
-          color: Colors.white.withValues(alpha: 0.48),
-          fontSize: 12,
-          fontWeight: FontWeight.w500,
-          letterSpacing: 0.6,
-        ),
-      ),
+      child: Text(title, style: AppleTypography.eyebrow),
     );
   }
 
@@ -637,15 +648,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       height: 0.5,
       thickness: 0.5,
       color: Colors.white.withValues(alpha: 0.10),
-      indent: 60,
+      indent: 58,
       endIndent: 0,
     );
   }
 
   Widget _buildSettingsTile({
     required IconData icon,
-    required Color badgeColor,
-    double iconSize = 16,
+    double iconSize = 20,
     Widget? iconWidget,
     required String title,
     Color titleColor = Colors.white,
@@ -659,9 +669,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
         child: Row(
           children: [
-            _buildIconBadge(
+            _buildIconSlot(
               icon,
-              badgeColor,
               iconSize: iconSize,
               iconWidget: iconWidget,
             ),
@@ -684,11 +693,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     const SizedBox(height: 2),
                     Text(
                       subtitle,
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.52),
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w400,
-                      ),
+                      style: AppleTypography.cardSubtitle.copyWith(fontSize: 12.5),
                     ),
                   ],
                 ],
@@ -710,7 +715,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   Widget _buildSwitchTile({
     required IconData icon,
-    required Color badgeColor,
     required String title,
     String? subtitle,
     required bool value,
@@ -720,7 +724,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       child: Row(
         children: [
-          _buildIconBadge(icon, badgeColor),
+          _buildIconSlot(icon),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
@@ -740,11 +744,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   const SizedBox(height: 2),
                   Text(
                     subtitle,
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.52),
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w400,
-                    ),
+                    style: AppleTypography.cardSubtitle.copyWith(fontSize: 12.5),
                   ),
                 ],
               ],
@@ -755,7 +755,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             alignment: Alignment.centerRight,
             child: CupertinoSwitch(
               value: value,
-              activeTrackColor: const Color(0xFF30D158),
+              activeTrackColor: Colors.white,
+              inactiveTrackColor: Colors.white.withValues(alpha: 0.16),
+              thumbColor: value ? Colors.black : Colors.white,
               onChanged: onChanged,
             ),
           ),

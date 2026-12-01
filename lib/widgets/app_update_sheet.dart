@@ -33,32 +33,28 @@ class AppUpdateSheetContent extends ConsumerWidget {
     final notes = updateInfo?.releaseNotes ?? 'Improvements and bug fixes.';
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
+      padding: const EdgeInsets.symmetric(horizontal: 4),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
 
-          // Header Row with Icon and Title
+          // Header Row with Monochrome Icon and Title
           Row(
             children: [
               Container(
-                width: 48,
-                height: 48,
+                width: 44,
+                height: 44,
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.15),
-                    width: 0.8,
-                  ),
+                  color: Colors.white.withValues(alpha: 0.10),
+                  shape: BoxShape.circle,
                 ),
                 child: const Center(
                   child: Icon(
-                    CupertinoIcons.arrow_down_circle_fill,
+                    CupertinoIcons.arrow_down_circle,
                     color: Colors.white,
-                    size: 28,
+                    size: 24,
                   ),
                 ),
               ),
@@ -69,31 +65,28 @@ class AppUpdateSheetContent extends ConsumerWidget {
                   children: [
                     Row(
                       children: [
-                        const Text(
+                        Text(
                           'Update Available',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 19,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: -0.3,
+                          style: AppleTypography.cardTitle.copyWith(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                         const SizedBox(width: 8),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 3,
+                          ),
                           decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.16),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.2),
-                              width: 0.6,
-                            ),
+                            color: Colors.white.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(100),
                           ),
                           child: Text(
                             versionTag,
                             style: const TextStyle(
                               color: Colors.white,
-                              fontSize: 12,
+                              fontSize: 11.5,
                               fontWeight: FontWeight.w600,
                               letterSpacing: -0.1,
                             ),
@@ -107,11 +100,7 @@ class AppUpdateSheetContent extends ConsumerWidget {
                         if (releaseSize.isNotEmpty) releaseSize,
                         if (releaseDate.isNotEmpty) releaseDate,
                       ].join(' • '),
-                      style: const TextStyle(
-                        color: AppColors.appleSecondaryText,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w400,
-                      ),
+                      style: AppleTypography.cardSubtitle,
                     ),
                   ],
                 ),
@@ -131,25 +120,21 @@ class AppUpdateSheetContent extends ConsumerWidget {
           // Release Notes Container
           Container(
             width: double.infinity,
-            constraints: const BoxConstraints(maxHeight: 180),
+            constraints: const BoxConstraints(maxHeight: 165),
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: AppColors.appleDarkSurfaceHigh.withValues(alpha: 0.7),
+              color: Colors.white.withValues(alpha: 0.06),
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: Colors.white.withValues(alpha: 0.08),
-                width: 0.8,
-              ),
             ),
             child: SingleChildScrollView(
               physics: const BouncingScrollPhysics(),
               child: Text(
-                notes.isNotEmpty ? notes : 'General bug fixes, performance improvements, and UI refinements.',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 14,
-                  height: 1.4,
-                  letterSpacing: -0.1,
+                notes.isNotEmpty
+                    ? notes
+                    : 'General bug fixes, performance improvements, and UI refinements.',
+                style: AppleTypography.sectionSubtitle.copyWith(
+                  color: Colors.white.withValues(alpha: 0.88),
+                  height: 1.45,
                 ),
               ),
             ),
@@ -237,11 +222,11 @@ class AppUpdateSheetContent extends ConsumerWidget {
             const SizedBox(height: 16),
           ],
 
-          // Action Buttons
+          // Action Buttons (Circular Cylinder Pills, No Shadow, Monochrome)
           if (isReadyToInstall) ...[
             _buildPrimaryButton(
               title: 'Install Update Now',
-              icon: CupertinoIcons.arrow_down_doc_fill,
+              icon: CupertinoIcons.arrow_down_doc,
               onTap: () {
                 ref.read(updateProvider.notifier).installDownloadedApk();
               },
@@ -249,10 +234,10 @@ class AppUpdateSheetContent extends ConsumerWidget {
           ] else if (isDownloading) ...[
             Container(
               width: double.infinity,
-              height: 50,
+              height: 48,
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(14),
+                color: Colors.white.withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(100),
               ),
               child: const Center(
                 child: Row(
@@ -266,6 +251,7 @@ class AppUpdateSheetContent extends ConsumerWidget {
                         color: Colors.white,
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
+                        letterSpacing: -0.2,
                       ),
                     ),
                   ],
@@ -284,7 +270,7 @@ class AppUpdateSheetContent extends ConsumerWidget {
 
           const SizedBox(height: 10),
 
-          // Secondary Row: View on GitHub & Dismiss
+          // Secondary Row: View on GitHub & Later (Monochrome Cylinder Pills)
           Row(
             children: [
               Expanded(
@@ -293,24 +279,25 @@ class AppUpdateSheetContent extends ConsumerWidget {
                   child: Container(
                     height: 44,
                     decoration: BoxDecoration(
-                      color: AppColors.appleDarkSurfaceHigh,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.1),
-                        width: 0.8,
-                      ),
+                      color: Colors.white.withValues(alpha: 0.10),
+                      borderRadius: BorderRadius.circular(100),
                     ),
                     child: const Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(CupertinoIcons.arrow_up_right_square, size: 16, color: Colors.white),
-                        SizedBox(width: 8),
+                        Icon(
+                          CupertinoIcons.arrow_up_right,
+                          size: 15,
+                          color: Colors.white,
+                        ),
+                        SizedBox(width: 6),
                         Text(
-                          'View on GitHub',
+                          'GitHub',
                           style: TextStyle(
                             color: Colors.white,
                             fontSize: 14,
                             fontWeight: FontWeight.w500,
+                            letterSpacing: -0.2,
                           ),
                         ),
                       ],
@@ -325,12 +312,8 @@ class AppUpdateSheetContent extends ConsumerWidget {
                   child: Container(
                     height: 44,
                     decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.05),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.06),
-                        width: 0.8,
-                      ),
+                      color: Colors.white.withValues(alpha: 0.06),
+                      borderRadius: BorderRadius.circular(100),
                     ),
                     child: const Center(
                       child: Text(
@@ -339,6 +322,7 @@ class AppUpdateSheetContent extends ConsumerWidget {
                           color: AppColors.appleSecondaryText,
                           fontSize: 14,
                           fontWeight: FontWeight.w500,
+                          letterSpacing: -0.2,
                         ),
                       ),
                     ),
@@ -348,7 +332,7 @@ class AppUpdateSheetContent extends ConsumerWidget {
             ],
           ),
 
-          const SizedBox(height: 24),
+          const SizedBox(height: 12),
         ],
       ),
     );
@@ -363,29 +347,22 @@ class AppUpdateSheetContent extends ConsumerWidget {
       onTap: onTap,
       child: Container(
         width: double.infinity,
-        height: 50,
+        height: 48,
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(14),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.3),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
-            ),
-          ],
+          borderRadius: BorderRadius.circular(100),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, color: Colors.black, size: 20),
-            const SizedBox(width: 10),
+            Icon(icon, color: Colors.black, size: 19),
+            const SizedBox(width: 8),
             Text(
               title,
               style: const TextStyle(
                 color: Colors.black,
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
+                fontSize: 15.5,
+                fontWeight: FontWeight.w600,
                 letterSpacing: -0.2,
               ),
             ),

@@ -69,6 +69,7 @@ jobs:
         run: |
           TAG="${{ steps.vars.outputs.tag }}"
           cp build/app/outputs/flutter-apk/app-release.apk "cadmium-${TAG}.apk"
+          cp build/app/outputs/flutter-apk/app-release.apk "cadmium-latest.apk"
 
       - name: Upload Release Assets
         uses: softprops/action-gh-release@v2
