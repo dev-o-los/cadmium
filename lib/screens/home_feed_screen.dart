@@ -566,9 +566,16 @@ class _HomeFeedScreenState extends ConsumerState<HomeFeedScreen> {
             var album = hero.album!;
             if (album.artist.trim().isEmpty ||
                 album.artist.toLowerCase() == 'unknown artist') {
-              final derived = hero.artist?.name ??
+              final derived =
+                  hero.artist?.name ??
                   hero.subtitle
-                      .replaceFirst(RegExp(r'^(New from|Featuring)\s+', caseSensitive: false), '')
+                      .replaceFirst(
+                        RegExp(
+                          r'^(New from|Featuring)\s+',
+                          caseSensitive: false,
+                        ),
+                        '',
+                      )
                       .trim();
               if (derived.isNotEmpty) {
                 album = album.copyWith(artist: derived);
@@ -606,7 +613,10 @@ class _HomeFeedScreenState extends ConsumerState<HomeFeedScreen> {
             if (track.artist.trim().isEmpty ||
                 track.artist.toLowerCase() == 'unknown artist') {
               final derived = hero.subtitle
-                  .replaceFirst(RegExp(r'^(New from|Featuring)\s+', caseSensitive: false), '')
+                  .replaceFirst(
+                    RegExp(r'^(New from|Featuring)\s+', caseSensitive: false),
+                    '',
+                  )
                   .trim();
               if (derived.isNotEmpty) {
                 track = track.copyWith(artist: derived);
@@ -1325,7 +1335,10 @@ class _HomeFeedScreenState extends ConsumerState<HomeFeedScreen> {
                     size: 18,
                   ),
                   padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(minWidth: 24, minHeight: 40),
+                  constraints: const BoxConstraints(
+                    minWidth: 24,
+                    minHeight: 40,
+                  ),
                   visualDensity: VisualDensity.compact,
                   onPressed: () => showTrackOptionsModal(btnCtx, ref, song),
                 ),
@@ -1356,9 +1369,7 @@ class _HomeFeedScreenState extends ConsumerState<HomeFeedScreen> {
               GestureDetector(
                 onTap: () {
                   Navigator.of(context).push(
-                    CupertinoPageRoute(
-                      builder: (_) => const MoodsGridScreen(),
-                    ),
+                    CupertinoPageRoute(builder: (_) => const MoodsGridScreen()),
                   );
                 },
                 child: const Text(
@@ -1646,7 +1657,11 @@ class _HomeFeedScreenState extends ConsumerState<HomeFeedScreen> {
                           child: ClipRRect(
                             borderRadius: BorderRadius.circular(14),
                             child: item.isLikedMusic
-                                ? _buildHomeLikedMusicCover(ref, cardWidth, item.imageUrl)
+                                ? _buildHomeLikedMusicCover(
+                                    ref,
+                                    cardWidth,
+                                    item.imageUrl,
+                                  )
                                 : item.album != null
                                 ? DynamicAlbumArtwork(
                                     album: item.album!,

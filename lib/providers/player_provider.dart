@@ -12,6 +12,7 @@ import '../models/audio_device_item.dart';
 import '../models/song_item.dart';
 import '../models/lyric_line.dart';
 import '../services/artwork_cache_service.dart';
+import '../services/artwork_color_service.dart';
 import '../services/audio_cache_service.dart';
 import '../services/player_history_cache_service.dart';
 import '../services/song_metrics_cache_service.dart';
@@ -233,6 +234,7 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
   int _lastSavedPositionSec = -1;
   String? _recentCommittedSongId;
   String? _lastCompletedSongId;
+  String? _precachedNextForSongId;
 
   PlayerNotifier(this._ref)
     : _audioHandler = _ref.read(cadmiumAudioHandlerProvider),
@@ -473,6 +475,17 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
           _recentCommittedSongId != activeSong.id) {
         commitSongToRecents(activeSong);
       }
+
+      // Pre-cache next track's artwork colors and stream when within 15s of track end
+      if (activeSong != null &&
+          _precachedNextForSongId != activeSong.id &&
+          state.duration.inMilliseconds > 20000) {
+        final remainingMs = state.duration.inMilliseconds - pos.inMilliseconds;
+        if (remainingMs <= 15000 && remainingMs > 0) {
+          _precachedNextForSongId = activeSong.id;
+          unawaited(_precacheNextTrack());
+        }
+      }
     });
 
     _durationSub = _audioPlayer.durationStream.listen((dur) {
@@ -673,6 +686,7 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
     _seekGeneration++;
     _recentCommittedSongId = null;
     _lastCompletedSongId = null;
+    _precachedNextForSongId = null;
     _lastSavedPositionSec = -1;
 
     // Immediately stop previous audio playback
@@ -1405,6 +1419,41 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
       forceReload: true,
       preserveAutoplayQueue: preserveAutoplayQueue,
     );
+  }
+
+  Future<void> _precacheNextTrack() async {
+    final nextSong = state.queue.isNotEmpty
+        ? state.queue.first
+        : (state.autoplayQueue.isNotEmpty ? state.autoplayQueue.first : null);
+    if (nextSong == null) return;
+
+    final colorUrl = ArtworkColorService.extractEffectiveColorUrl(
+      highResUrl: nextSong.highResThumbnailUrl,
+      resolvedUrl: nextSong.resolvedThumbnailUrl,
+      thumbnailUrl: nextSong.thumbnailUrl,
+      animatedArtworkUrl: nextSong.animatedArtworkUrl,
+      songId: nextSong.id,
+      preferVideo: nextSong.animatedArtworkUrl != null &&
+          nextSong.animatedArtworkUrl!.isNotEmpty,
+    );
+
+    if (colorUrl != null) {
+      final seed = '${nextSong.title} ${nextSong.artist}';
+      final colors = ArtworkColorService.instance;
+      unawaited(
+        Future.wait<Object?>([
+          colors.extractDominantColor(colorUrl, fallbackSeed: seed),
+          colors.extractBestVibrantColor(colorUrl, fallbackSeed: seed),
+          colors.extractAttractiveColor(colorUrl, fallbackSeed: seed),
+          colors.extractSecondaryColor(colorUrl, fallbackSeed: seed),
+        ]).catchError((_) => const <Object?>[]),
+      );
+    }
+
+    try {
+      final musicService = _ref.read(musicServiceProvider);
+      await musicService.resolveAudioStream(nextSong.id);
+    } catch (_) {}
   }
 
   Future<void> _fetchAutoplayQueue(

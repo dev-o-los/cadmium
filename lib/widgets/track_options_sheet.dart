@@ -35,14 +35,17 @@ void showTrackOptionsModal(
 }) {
   final isFav = ref.read(favoritesProvider.notifier).isFavorite(song.id);
 
-  // Resolve anchor point from tapPosition or the tapped icon's RenderBox
-  Offset? resolvedAnchor = tapPosition;
-  if (resolvedAnchor == null) {
+  // Resolve anchor rect from tapPosition or the tapped icon's RenderBox
+  Rect? anchorRect;
+  if (tapPosition != null) {
+    anchorRect = Rect.fromCenter(center: tapPosition, width: 32, height: 32);
+  } else {
     final renderObj = context.findRenderObject();
     if (renderObj is RenderBox && renderObj.hasSize) {
       final size = renderObj.size;
       if (size.width <= 120 && size.height <= 120) {
-        resolvedAnchor = renderObj.localToGlobal(size.center(Offset.zero));
+        final topLeft = renderObj.localToGlobal(Offset.zero);
+        anchorRect = topLeft & size;
       }
     }
   }
@@ -58,49 +61,31 @@ void showTrackOptionsModal(
       final screenSize = media.size;
       final safeTop = media.padding.top + 8;
       final safeBottom = media.padding.bottom + 12;
-      const cardWidth = 300.0;
+      final cardWidth = math.min(300.0, screenSize.width - 32.0);
+      final maxCardHeight = math.max(
+        220.0,
+        (screenSize.height - safeTop - safeBottom) * 0.78,
+      );
 
-      if (resolvedAnchor != null) {
-        final left = (resolvedAnchor.dx - cardWidth + 20)
-            .clamp(16.0, math.max(16.0, screenSize.width - cardWidth - 16.0))
-            .toDouble();
-        final maxCardHeight = (screenSize.height - safeTop - safeBottom) * 0.78;
-        final preferBelow = resolvedAnchor.dy < screenSize.height * 0.55;
-        final top = preferBelow
-            ? resolvedAnchor.dy
-                  .clamp(
-                    safeTop,
-                    math.max(
-                      safeTop,
-                      screenSize.height - safeBottom - maxCardHeight,
-                    ),
-                  )
-                  .toDouble()
-            : (resolvedAnchor.dy - maxCardHeight)
-                  .clamp(
-                    safeTop,
-                    math.max(safeTop, screenSize.height - safeBottom - 260.0),
-                  )
-                  .toDouble();
-
-        return Stack(
-          children: [
-            Positioned(
-              left: left,
-              top: top,
-              width: cardWidth,
-              child: Material(
-                color: Colors.transparent,
-                child: _TrackMenuCard(
-                  song: song,
-                  isFavorite: isFav,
-                  parentContext: context,
-                  maxHeight: maxCardHeight,
-                  onDismiss: () => Navigator.pop(dialogContext),
-                ),
-              ),
+      if (anchorRect != null) {
+        return CustomSingleChildLayout(
+          delegate: _TrackMenuLayoutDelegate(
+            anchorRect: anchorRect,
+            safeTop: safeTop,
+            safeBottom: safeBottom,
+            cardWidth: cardWidth,
+            maxCardHeight: maxCardHeight,
+          ),
+          child: Material(
+            color: Colors.transparent,
+            child: _TrackMenuCard(
+              song: song,
+              isFavorite: isFav,
+              parentContext: context,
+              maxHeight: maxCardHeight,
+              onDismiss: () => Navigator.pop(dialogContext),
             ),
-          ],
+          ),
         );
       }
 
@@ -116,6 +101,7 @@ void showTrackOptionsModal(
                 song: song,
                 isFavorite: isFav,
                 parentContext: context,
+                maxHeight: maxCardHeight,
                 onDismiss: () => Navigator.pop(dialogContext),
               ),
             ),
@@ -132,15 +118,10 @@ void showTrackOptionsModal(
       final screenSize = MediaQuery.sizeOf(context);
       Alignment scaleAlignment =
           anchorAlignment ?? const Alignment(0.85, -0.75);
-      if (resolvedAnchor != null) {
-        final ax = ((resolvedAnchor.dx / screenSize.width) * 2 - 1).clamp(
-          -1.0,
-          1.0,
-        );
-        final ay = ((resolvedAnchor.dy / screenSize.height) * 2 - 1).clamp(
-          -1.0,
-          1.0,
-        );
+      if (anchorRect != null) {
+        final center = anchorRect.center;
+        final ax = ((center.dx / screenSize.width) * 2 - 1).clamp(-1.0, 1.0);
+        final ay = ((center.dy / screenSize.height) * 2 - 1).clamp(-1.0, 1.0);
         scaleAlignment = Alignment(ax, ay);
       }
 
@@ -154,6 +135,79 @@ void showTrackOptionsModal(
       );
     },
   );
+}
+
+class _TrackMenuLayoutDelegate extends SingleChildLayoutDelegate {
+  final Rect anchorRect;
+  final double safeTop;
+  final double safeBottom;
+  final double cardWidth;
+  final double maxCardHeight;
+
+  const _TrackMenuLayoutDelegate({
+    required this.anchorRect,
+    required this.safeTop,
+    required this.safeBottom,
+    required this.cardWidth,
+    required this.maxCardHeight,
+  });
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
+    return BoxConstraints(
+      maxWidth: cardWidth,
+      maxHeight: math.min(
+        maxCardHeight,
+        math.max(220.0, constraints.maxHeight - safeTop - safeBottom),
+      ),
+    );
+  }
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) {
+    const double horizontalPadding = 16.0;
+    const double anchorGap = 6.0;
+
+    final maxLeft = math.max(
+      horizontalPadding,
+      size.width - childSize.width - horizontalPadding,
+    );
+    final preferRightAlign = anchorRect.center.dx >= size.width * 0.4;
+    final rawLeft = preferRightAlign
+        ? anchorRect.right - childSize.width
+        : anchorRect.left;
+    final left = rawLeft.clamp(horizontalPadding, maxLeft).toDouble();
+
+    final maxTop = math.max(
+      safeTop,
+      size.height - safeBottom - childSize.height,
+    );
+    final spaceBelow = (size.height - safeBottom) - anchorRect.bottom - anchorGap;
+    final spaceAbove = anchorRect.top - safeTop - anchorGap;
+
+    final double rawTop;
+    if (spaceBelow >= childSize.height) {
+      rawTop = anchorRect.bottom + anchorGap;
+    } else if (spaceAbove >= childSize.height) {
+      rawTop = anchorRect.top - anchorGap - childSize.height;
+    } else if (spaceBelow >= spaceAbove) {
+      rawTop = anchorRect.bottom + anchorGap;
+    } else {
+      rawTop = anchorRect.top - anchorGap - childSize.height;
+    }
+
+    final top = rawTop.clamp(safeTop, maxTop).toDouble();
+    return Offset(left, top);
+  }
+
+  @override
+  bool shouldRelayout(covariant _TrackMenuLayoutDelegate oldDelegate) {
+    return anchorRect != oldDelegate.anchorRect ||
+        safeTop != oldDelegate.safeTop ||
+        safeBottom != oldDelegate.safeBottom ||
+        cardWidth != oldDelegate.cardWidth ||
+        maxCardHeight != oldDelegate.maxCardHeight;
+  }
 }
 
 /// BitChord-matched Liquid Glass preset with dark tint, vivid vibrancy, and delicate rim.

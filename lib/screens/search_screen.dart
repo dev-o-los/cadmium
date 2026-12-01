@@ -983,19 +983,21 @@ class SearchScreenState extends ConsumerState<SearchScreen> {
             const SizedBox(width: 8),
 
             // 3. Extremely right side: Triple dots menu
-            IconButton(
-              padding: const EdgeInsets.all(4),
-              constraints: const BoxConstraints(
-                minWidth: 32,
-                minHeight: 32,
+            Builder(
+              builder: (btnCtx) => IconButton(
+                padding: const EdgeInsets.all(4),
+                constraints: const BoxConstraints(
+                  minWidth: 32,
+                  minHeight: 32,
+                ),
+                visualDensity: VisualDensity.compact,
+                icon: const AnimatedCupertinoIcon(
+                  icon: CupertinoIcons.ellipsis_vertical,
+                  color: AppColors.appleSecondaryText,
+                  size: 18,
+                ),
+                onPressed: () => showTrackOptionsModal(btnCtx, ref, song),
               ),
-              visualDensity: VisualDensity.compact,
-              icon: const AnimatedCupertinoIcon(
-                icon: CupertinoIcons.ellipsis_vertical,
-                color: AppColors.appleSecondaryText,
-                size: 18,
-              ),
-              onPressed: () => showTrackOptionsModal(context, ref, song),
             ),
           ],
         ),
@@ -1269,16 +1271,18 @@ class SearchScreenState extends ConsumerState<SearchScreen> {
                 ),
 
               // 3-dots Menu
-              IconButton(
-                padding: const EdgeInsets.all(4),
-                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                visualDensity: VisualDensity.compact,
-                icon: const AnimatedCupertinoIcon(
-                  icon: CupertinoIcons.ellipsis_vertical,
-                  color: AppColors.appleSecondaryText,
-                  size: 17,
+              Builder(
+                builder: (btnCtx) => IconButton(
+                  padding: const EdgeInsets.all(4),
+                  constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                  visualDensity: VisualDensity.compact,
+                  icon: const AnimatedCupertinoIcon(
+                    icon: CupertinoIcons.ellipsis_vertical,
+                    color: AppColors.appleSecondaryText,
+                    size: 17,
+                  ),
+                  onPressed: () => showTrackOptionsModal(btnCtx, ref, song),
                 ),
-                onPressed: () => showTrackOptionsModal(context, ref, song),
               ),
             ],
           ),
@@ -1604,25 +1608,27 @@ class SearchScreenState extends ConsumerState<SearchScreen> {
                     style: _durationStyle,
                   ),
                 ),
-              IconButton(
-                padding: const EdgeInsets.all(4),
-                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                visualDensity: VisualDensity.compact,
-                icon: const AnimatedCupertinoIcon(
-                  icon: CupertinoIcons.ellipsis_vertical,
-                  color: AppColors.appleSecondaryText,
-                  size: 17,
+              Builder(
+                builder: (btnCtx) => IconButton(
+                  padding: const EdgeInsets.all(4),
+                  constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                  visualDensity: VisualDensity.compact,
+                  icon: const AnimatedCupertinoIcon(
+                    icon: CupertinoIcons.ellipsis_vertical,
+                    color: AppColors.appleSecondaryText,
+                    size: 17,
+                  ),
+                  onPressed: () {
+                    final videoSong = SongItem(
+                      id: video.id,
+                      title: video.title,
+                      artist: video.artist,
+                      thumbnailUrl: video.thumbnailUrl,
+                      durationSeconds: video.durationSeconds,
+                    );
+                    showTrackOptionsModal(btnCtx, ref, videoSong);
+                  },
                 ),
-                onPressed: () {
-                  final videoSong = SongItem(
-                    id: video.id,
-                    title: video.title,
-                    artist: video.artist,
-                    thumbnailUrl: video.thumbnailUrl,
-                    durationSeconds: video.durationSeconds,
-                  );
-                  showTrackOptionsModal(context, ref, videoSong);
-                },
               ),
             ],
           ),

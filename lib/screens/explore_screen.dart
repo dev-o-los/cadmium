@@ -356,13 +356,15 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                   ],
                 ),
               ),
-              IconButton(
-                icon: const AnimatedCupertinoIcon(
-                  icon: CupertinoIcons.ellipsis_vertical,
-                  color: AppColors.appleSecondaryText,
-                  size: 18,
+              Builder(
+                builder: (btnCtx) => IconButton(
+                  icon: const AnimatedCupertinoIcon(
+                    icon: CupertinoIcons.ellipsis_vertical,
+                    color: AppColors.appleSecondaryText,
+                    size: 18,
+                  ),
+                  onPressed: () => showTrackOptionsModal(btnCtx, ref, song),
                 ),
-                onPressed: () => showTrackOptionsModal(context, ref, song),
               ),
             ],
           ),

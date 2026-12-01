@@ -1202,19 +1202,21 @@ class _ArtistScreenState extends ConsumerState<ArtistScreen> {
                       ),
 
                       // 3-dots action button matching HomeScreen recent
-                      IconButton(
-                        icon: const AnimatedCupertinoIcon(
-                          icon: CupertinoIcons.ellipsis_vertical,
-                          color: AppColors.appleSecondaryText,
-                          size: 18,
+                      Builder(
+                        builder: (btnCtx) => IconButton(
+                          icon: const AnimatedCupertinoIcon(
+                            icon: CupertinoIcons.ellipsis_vertical,
+                            color: AppColors.appleSecondaryText,
+                            size: 18,
+                          ),
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(
+                            minWidth: 24,
+                            minHeight: 40,
+                          ),
+                          onPressed: () =>
+                              showTrackOptionsModal(btnCtx, ref, song),
                         ),
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(
-                          minWidth: 24,
-                          minHeight: 40,
-                        ),
-                        onPressed: () =>
-                            showTrackOptionsModal(context, ref, song),
                       ),
                     ],
                   ),

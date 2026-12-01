@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
@@ -190,6 +191,7 @@ class _AppleLyricsViewState extends State<AppleLyricsView>
   double _lastPositionReceivedAtMs =
       double.nan; // wall-clock ms when currentPositionMs last changed
   int _activeLyricIndex = -1;
+  int _lastScrolledIndex = -1;
 
   GlobalKey _getKeyForIndex(int index) {
     return _lineKeys.putIfAbsent(index, () => GlobalKey());
@@ -310,6 +312,7 @@ class _AppleLyricsViewState extends State<AppleLyricsView>
 
     if (lyricsChanged || providerChanged) {
       _lineKeys.clear();
+      _lastScrolledIndex = -1;
       _discontinuity++;
       _lastReportedMs = widget.currentPositionMs;
       final nowMs = DateTime.now().millisecondsSinceEpoch.toDouble();
@@ -322,7 +325,11 @@ class _AppleLyricsViewState extends State<AppleLyricsView>
       setState(() {
         _activeLyricIndex = newIdx;
       });
-      _scrollToActiveLine(immediate: true);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_isUserScrolling) {
+          _scrollToActiveLine(immediate: true);
+        }
+      });
       return;
     }
 
@@ -420,6 +427,8 @@ class _AppleLyricsViewState extends State<AppleLyricsView>
     if (targetIndex < 0 || targetIndex >= lines.length) {
       targetIndex = 0;
     }
+    if (!immediate && targetIndex == _lastScrolledIndex) return;
+    _lastScrolledIndex = targetIndex;
 
     final key = _lineKeys[targetIndex];
     final targetContext = key?.currentContext;
@@ -443,10 +452,10 @@ class _AppleLyricsViewState extends State<AppleLyricsView>
           _scrollController.jumpTo(clampedOffset);
         } else {
           final current = _scrollController.offset;
-          if ((clampedOffset - current).abs() > 2.0) {
+          if ((clampedOffset - current).abs() > 3.0) {
             _scrollController.animateTo(
               clampedOffset,
-              duration: const Duration(milliseconds: 550),
+              duration: const Duration(milliseconds: 420),
               curve: Curves.easeOutCubic,
             );
           }
@@ -1035,47 +1044,79 @@ class _AppleLyricsViewState extends State<AppleLyricsView>
       );
     }
 
+    final double targetBlur;
+    if (_isUserScrolling || isActive) {
+      targetBlur = 0.0;
+    } else if (index > _activeLyricIndex) {
+      if (distance <= 1) {
+        targetBlur = 0.0;
+      } else if (distance == 2) {
+        targetBlur = 0.7;
+      } else if (distance == 3) {
+        targetBlur = 1.6;
+      } else {
+        targetBlur = 2.8;
+      }
+    } else {
+      targetBlur = distance >= 2 ? 1.0 : 0.0;
+    }
+
+    final Widget lineContent = line.isWordSynced && line.syllables.isNotEmpty
+        ? (isActive
+              ? ValueListenableBuilder<int>(
+                  valueListenable: _smoothPositionNotifier,
+                  builder: (context, smoothMs, child) {
+                    return _buildWordSyncedLine(
+                      line,
+                      true,
+                      smoothMs,
+                      wrapAlignment,
+                    );
+                  },
+                )
+              : _buildWordSyncedLine(
+                  line,
+                  false,
+                  _smoothPositionNotifier.value,
+                  wrapAlignment,
+                ))
+        : _buildStaticOrLineSyncedText(line, isActive, textAlign);
+
     return ApplePressable(
       key: _getKeyForIndex(index),
       onTap: () => _handleLyricTap(line, index),
       pressedScale: 0.96,
       pressedOpacity: 0.85,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 380),
-        curve: Curves.easeOutCubic,
+      child: Container(
         alignment: alignment,
         padding: const EdgeInsets.symmetric(vertical: 12),
         child: AnimatedScale(
           scale: targetScale,
-          duration: const Duration(milliseconds: 380),
+          duration: const Duration(milliseconds: 360),
           curve: Curves.easeOutCubic,
           alignment: line.isOppositeTurn
               ? Alignment.centerRight
               : Alignment.centerLeft,
           child: AnimatedOpacity(
             opacity: targetOpacity,
-            duration: const Duration(milliseconds: 380),
+            duration: const Duration(milliseconds: 360),
             curve: Curves.easeOutCubic,
-            child: line.isWordSynced && line.syllables.isNotEmpty
-                ? (isActive
-                      ? ValueListenableBuilder<int>(
-                          valueListenable: _smoothPositionNotifier,
-                          builder: (context, smoothMs, child) {
-                            return _buildWordSyncedLine(
-                              line,
-                              true,
-                              smoothMs,
-                              wrapAlignment,
-                            );
-                          },
-                        )
-                      : _buildWordSyncedLine(
-                          line,
-                          false,
-                          _smoothPositionNotifier.value,
-                          wrapAlignment,
-                        ))
-                : _buildStaticOrLineSyncedText(line, isActive, textAlign),
+            child: TweenAnimationBuilder<double>(
+              tween: Tween<double>(end: targetBlur),
+              duration: const Duration(milliseconds: 360),
+              curve: Curves.easeOutCubic,
+              builder: (context, blurSigma, child) {
+                if (blurSigma <= 0.05) return child!;
+                return ImageFiltered(
+                  imageFilter: ui.ImageFilter.blur(
+                    sigmaX: blurSigma,
+                    sigmaY: blurSigma,
+                  ),
+                  child: child,
+                );
+              },
+              child: lineContent,
+            ),
           ),
         ),
       ),

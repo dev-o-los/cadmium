@@ -15,7 +15,6 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import '../constants/app_colors.dart';
 import '../constants/apple_typography.dart';
 import '../models/song_item.dart';
-import '../providers/auth_provider.dart';
 import '../providers/favorites_provider.dart';
 import '../providers/player_provider.dart';
 import '../services/artwork_color_service.dart';
@@ -584,29 +583,30 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     );
     final seed = '${song.title} ${song.artist}';
 
-    // The most populated color in that bottom area of the album artwork / video
+    // The most populated color in that bottom area of the album artwork / video.
+    // Check synchronous cache first so pre-cached next tracks render on frame 0 without flashing.
     final dominantColor = (artworkUrl != null)
-        ? (ref.watch(currentSongDominantColorProvider).asData?.value ??
-              ArtworkColorService.instance.getCachedDominantColor(artworkUrl) ??
+        ? (ArtworkColorService.instance.getCachedDominantColor(artworkUrl) ??
+              ref.watch(currentSongDominantColorProvider).asData?.value ??
               ArtworkColorService.instance.getFallbackDominantColor(seed))
         : ArtworkColorService.instance.getFallbackDominantColor(seed);
 
     final bestColor = (artworkUrl != null)
-        ? (ref.watch(currentSongBestColorProvider).asData?.value ??
-              ArtworkColorService.instance.getCachedBestColor(artworkUrl) ??
+        ? (ArtworkColorService.instance.getCachedBestColor(artworkUrl) ??
+              ref.watch(currentSongBestColorProvider).asData?.value ??
               ArtworkColorService.instance.getCachedColor(artworkUrl) ??
               ArtworkColorService.instance.getFallbackBestColor(seed))
         : ArtworkColorService.instance.getFallbackBestColor(seed);
 
     final primaryColor = (artworkUrl != null)
-        ? (ref.watch(currentSongPrimaryColorProvider).asData?.value ??
-              ArtworkColorService.instance.getCachedColor(artworkUrl) ??
+        ? (ArtworkColorService.instance.getCachedColor(artworkUrl) ??
+              ref.watch(currentSongPrimaryColorProvider).asData?.value ??
               bestColor)
         : ArtworkColorService.instance.getFallbackBestColor(seed);
 
     final secondaryColor = (artworkUrl != null)
-        ? (ref.watch(currentSongSecondaryColorProvider).asData?.value ??
-              ArtworkColorService.instance.getCachedSecondaryColor(artworkUrl) ??
+        ? (ArtworkColorService.instance.getCachedSecondaryColor(artworkUrl) ??
+              ref.watch(currentSongSecondaryColorProvider).asData?.value ??
               primaryColor)
         : ArtworkColorService.instance.getFallbackSecondaryColor(seed);
 
@@ -1102,7 +1102,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                   Color.lerp(Colors.black, const Color(0x00000000), dissolveFactor)!,
                   Color.lerp(Colors.black, const Color(0x00000000), dissolveFactor)!,
                 ],
-                stops: const [0.0, 0.62, 0.75, 0.86, 0.94, 0.985, 1.0],
+                stops: const [0.0, 0.56, 0.70, 0.82, 0.90, 0.95, 1.0],
               ).createShader(bounds);
             },
             blendMode: BlendMode.dstIn,
@@ -1140,14 +1140,20 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                       ]
                     : null,
               ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(borderRadius),
-                child: Hero(
-                  tag: 'player_album_art_${song.id}',
-                  flightShuttleBuilder: playerHeroFlightShuttleBuilder,
-                  child: heroContent,
-                ),
-              ),
+              child: borderRadius > 0.1
+                  ? ClipRRect(
+                      borderRadius: BorderRadius.circular(borderRadius),
+                      child: Hero(
+                        tag: 'player_album_art_${song.id}',
+                        flightShuttleBuilder: playerHeroFlightShuttleBuilder,
+                        child: heroContent,
+                      ),
+                    )
+                  : Hero(
+                      tag: 'player_album_art_${song.id}',
+                      flightShuttleBuilder: playerHeroFlightShuttleBuilder,
+                      child: heroContent,
+                    ),
             ),
           ),
         );
@@ -2801,11 +2807,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                     _resetAutoHideTimer();
                   },
                 ),
-                Container(
-                  width: 0.6,
-                  height: 24,
-                  color: Colors.white.withValues(alpha: 0.16),
-                ),
                 _buildQueueDockSegment(
                   icon: AnimatedCupertinoIcon(
                     icon: loopMode == LoopMode.one
@@ -2822,11 +2823,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                     notifier.cycleLoopMode();
                     _resetAutoHideTimer();
                   },
-                ),
-                Container(
-                  width: 0.6,
-                  height: 24,
-                  color: Colors.white.withValues(alpha: 0.16),
                 ),
                 _buildQueueDockSegment(
                   icon: AnimatedCupertinoIcon(
@@ -2955,46 +2951,16 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                 ),
               ),
 
-              // Speaker Button (Audio Output Route) with active device label
-              Builder(
-                builder: (context) {
-                  final account = ref.watch(authProvider);
-                  final connectedDevice = ref.watch(
-                    playerProvider.select((s) => s.connectedDevice),
-                  );
-                  final outputLabel = connectedDevice.isSpeaker
-                      ? (account?.phoneDeviceLabel ?? 'Phone Speaker')
-                      : connectedDevice.name;
-                  return GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () {
-                      _showAudioRouteModal();
-                      _cancelAutoHideTimer();
-                    },
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                          child: AnimatedCupertinoIcon(
-                            icon: CupertinoIcons.speaker_2_fill,
-                            color: Colors.white60,
-                            size: 24,
-                          ),
-                        ),
-                        Text(
-                          outputLabel,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Colors.white54,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
+              // Speaker Button (Audio Output Route)
+              IconButton(
+                icon: const AnimatedCupertinoIcon(
+                  icon: CupertinoIcons.speaker_2_fill,
+                  color: Colors.white60,
+                  size: 24,
+                ),
+                onPressed: () {
+                  _showAudioRouteModal();
+                  _cancelAutoHideTimer();
                 },
               ),
 

@@ -1491,21 +1491,23 @@ class _AlbumScreenState extends ConsumerState<AlbumScreen> {
                                   const SizedBox(width: 6),
 
                                   // 3-dots Menu with balanced right inset
-                                  IconButton(
-                                    icon: const AnimatedCupertinoIcon(
-                                      icon: CupertinoIcons.ellipsis_vertical,
-                                      color: AppColors.appleSecondaryText,
-                                      size: 18,
-                                    ),
-                                    padding: EdgeInsets.zero,
-                                    constraints: const BoxConstraints(
-                                      minWidth: 28,
-                                      minHeight: 36,
-                                    ),
-                                    onPressed: () => showTrackOptionsModal(
-                                      context,
-                                      ref,
-                                      track,
+                                  Builder(
+                                    builder: (btnCtx) => IconButton(
+                                      icon: const AnimatedCupertinoIcon(
+                                        icon: CupertinoIcons.ellipsis_vertical,
+                                        color: AppColors.appleSecondaryText,
+                                        size: 18,
+                                      ),
+                                      padding: EdgeInsets.zero,
+                                      constraints: const BoxConstraints(
+                                        minWidth: 28,
+                                        minHeight: 36,
+                                      ),
+                                      onPressed: () => showTrackOptionsModal(
+                                        btnCtx,
+                                        ref,
+                                        track,
+                                      ),
                                     ),
                                   ),
                                 ],
