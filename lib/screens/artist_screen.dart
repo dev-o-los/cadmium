@@ -1740,7 +1740,20 @@ class _ArtistScreenState extends ConsumerState<ArtistScreen> {
   Widget _buildPlaylistCard(PlaylistItem playlist) {
     const cardWidth = 140.0;
     return ApplePressable(
-      onTap: () => playPlaylist(context, ref, playlist),
+      onTap: () => openAlbumScreen(
+        context,
+        AlbumItem(
+          id: playlist.id,
+          title: playlist.title,
+          artist: playlist.author.isNotEmpty
+              ? playlist.author
+              : (_artistDetails?.name ?? widget.artistName ?? ''),
+          thumbnailUrl: playlist.thumbnailUrl,
+          type: 'Playlist',
+          year: DateTime.now().year,
+          trackCount: playlist.trackCount ?? 0,
+        ),
+      ),
       borderRadius: BorderRadius.circular(12),
       child: SizedBox(
         width: cardWidth,

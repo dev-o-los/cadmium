@@ -1328,8 +1328,12 @@ class _AlbumScreenState extends ConsumerState<AlbumScreen> {
                       padding: const EdgeInsets.only(bottom: 140),
                       child: TrackListSkeleton(
                         itemCount: 8,
-                        showIndex: !isLikedMusic,
-                        showArtwork: isLikedMusic,
+                        showIndex:
+                            !(isLikedMusic ||
+                                _album.type.toLowerCase() == 'playlist'),
+                        showArtwork:
+                            isLikedMusic ||
+                            _album.type.toLowerCase() == 'playlist',
                         baseColor: const Color(0x22FFFFFF),
                         highlightColor: const Color(0x44FFFFFF),
                       ),

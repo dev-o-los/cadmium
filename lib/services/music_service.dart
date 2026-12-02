@@ -3342,7 +3342,11 @@ class MusicService {
       return getLikedSongs();
     }
 
-    if (cleanId.startsWith('PL') || cleanId.startsWith('VL')) {
+    if (cleanId.startsWith('PL') ||
+        cleanId.startsWith('VL') ||
+        cleanId.startsWith('RD') ||
+        cleanId.startsWith('FL') ||
+        cleanId.startsWith('LL')) {
       try {
         final playlistTracks = await getPlaylistTracks(cleanId);
         if (playlistTracks.isNotEmpty) {
@@ -3551,7 +3555,9 @@ class MusicService {
         cleanId == 'VLLM' ||
         cleanId == 'liked_music' ||
         cleanId.startsWith('PL') ||
-        cleanId.startsWith('VL');
+        cleanId.startsWith('VL') ||
+        cleanId.startsWith('RD') ||
+        initialAlbum.type.toLowerCase() == 'playlist';
 
     if (!isSpecialCollection && tracks.isNotEmpty) {
       final lowerInitial = resolvedArtist.toLowerCase();
@@ -3697,9 +3703,14 @@ class MusicService {
     if (cleanId.isNotEmpty) {
       final browseId = cleanId.startsWith('VL')
           ? cleanId
-          : (cleanId.startsWith('PL') ? 'VL$cleanId' : cleanId);
+          : ((cleanId.startsWith('PL') ||
+                    cleanId.startsWith('RD') ||
+                    cleanId.startsWith('FL') ||
+                    cleanId.startsWith('LL'))
+                ? 'VL$cleanId'
+                : cleanId);
 
-      // 1. Try InnerTube browse to preserve badges (including explicit)
+      // 1. Try InnerTube browse to preserve badges (including explicit) & follow continuations
       try {
         dynamic data;
         if (_currentAccount != null) {
@@ -3713,21 +3724,45 @@ class MusicService {
           body: {'browseId': browseId},
         );
         if (data is Map) {
-          final renderers = traverseList(data, [
-            'musicResponsiveListItemRenderer',
-          ]);
-          if (renderers.isNotEmpty) {
-            final parsed = <SongItem>[];
+          final parsed = <SongItem>[];
+          final seenTrackIds = <String>{};
+
+          void collectTracksFromPage(dynamic pageData) {
+            if (pageData is! Map) return;
+            final renderers = traverseList(pageData, [
+              'musicResponsiveListItemRenderer',
+            ]);
             for (final r in renderers) {
               if (r is Map) {
                 final song = parseSongFromRenderer(
                   Map<String, dynamic>.from(r),
                 );
-                if (song != null && song.id.isNotEmpty) parsed.add(song);
+                if (song != null &&
+                    song.id.isNotEmpty &&
+                    seenTrackIds.add(song.id)) {
+                  parsed.add(song);
+                }
               }
             }
-            if (parsed.isNotEmpty) return parsed;
           }
+
+          collectTracksFromPage(data);
+
+          String? token = extractContinuationToken(data);
+          int pageCount = 0;
+          while (token != null && token.isNotEmpty && pageCount < 5) {
+            pageCount++;
+            try {
+              final next = await browseContinuation(token);
+              if (next == null) break;
+              collectTracksFromPage(next);
+              token = extractContinuationToken(next);
+            } catch (_) {
+              break;
+            }
+          }
+
+          if (parsed.isNotEmpty) return parsed;
         }
       } catch (e) {
         debugPrint('getPlaylistTracks browse error for $cleanId: $e');
@@ -5153,6 +5188,42 @@ class MusicService {
     final playlists = <PlaylistItem>[];
     final seenIds = <String>{};
 
+    bool isPurePlaylistItem(Map item, String browseId, String subtitle) {
+      if (browseId.isEmpty) return false;
+      if (browseId.startsWith('UC') ||
+          browseId.startsWith('MPREb_') ||
+          browseId.startsWith('OLAK5uy_')) {
+        return false;
+      }
+      final pageType = traverseString(item, [
+        'navigationEndpoint',
+        'browseEndpoint',
+        'browseEndpointContextSupportedConfigs',
+        'browseEndpointContextMusicConfig',
+        'pageType',
+      ]);
+      if (pageType == 'MUSIC_PAGE_TYPE_ALBUM' ||
+          pageType == 'MUSIC_PAGE_TYPE_ARTIST') {
+        return false;
+      }
+      final lowerSub = subtitle.toLowerCase();
+      if (lowerSub.startsWith('album •') ||
+          lowerSub.startsWith('single •') ||
+          lowerSub.startsWith('ep •') ||
+          lowerSub == 'album' ||
+          lowerSub == 'single' ||
+          lowerSub == 'ep') {
+        return false;
+      }
+      return browseId.startsWith('VL') ||
+          browseId.startsWith('PL') ||
+          browseId.startsWith('FL') ||
+          browseId.startsWith('LL') ||
+          browseId == 'LM' ||
+          browseId == 'VLLM' ||
+          pageType == 'MUSIC_PAGE_TYPE_PLAYLIST';
+    }
+
     void extractPlaylistsFromData(dynamic data) {
       if (data == null) return;
       // Grid items (Two Row)
@@ -5172,12 +5243,11 @@ class MusicService {
               'watchPlaylistEndpoint',
               'playlistId',
             ]);
+        var author = _extractNodeText(item['subtitle']);
         if (browseId != null &&
-            browseId.isNotEmpty &&
-            !browseId.startsWith('UC') &&
+            isPurePlaylistItem(item, browseId, author) &&
             !seenIds.contains(browseId)) {
           seenIds.add(browseId);
-          var author = _extractNodeText(item['subtitle']);
           String? thumb = _extractNodePhoto(item);
           if (browseId == 'VLLM' ||
               browseId == 'LM' ||
@@ -5226,15 +5296,14 @@ class MusicService {
               'watchPlaylistEndpoint',
               'playlistId',
             ]);
+        if (flexCols.length > 1) {
+          final a = _extractNodeText(flexCols[1]).trim();
+          if (a.isNotEmpty) author = a;
+        }
         if (browseId != null &&
-            browseId.isNotEmpty &&
-            !browseId.startsWith('UC') &&
+            isPurePlaylistItem(item, browseId, author) &&
             !seenIds.contains(browseId)) {
           seenIds.add(browseId);
-          if (flexCols.length > 1) {
-            final a = _extractNodeText(flexCols[1]).trim();
-            if (a.isNotEmpty) author = a;
-          }
           String? thumb = _extractNodePhoto(item);
           if (browseId == 'VLLM' ||
               browseId == 'LM' ||
@@ -5258,31 +5327,28 @@ class MusicService {
       }
     }
 
-    // Concurrently fetch liked playlists & library landing items
+    // Fetch ONLY the user's playlists (FEmusic_liked_playlists) so albums are never mixed in
     try {
-      final results = await Future.wait([
-        postInnerTube(
-          'browse',
-          bodyExtras: {'browseId': 'FEmusic_liked_playlists'},
-        ),
-        postInnerTube(
-          'browse',
-          bodyExtras: {'browseId': 'FEmusic_library_landing'},
-        ),
-      ]);
+      final result = await postInnerTube(
+        'browse',
+        bodyExtras: {'browseId': 'FEmusic_liked_playlists'},
+      );
 
-      extractPlaylistsFromData(results[0]);
-      extractPlaylistsFromData(results[1]);
+      extractPlaylistsFromData(result);
 
-      // Follow 1 continuation token on initial sync
-      final token = extractContinuationToken(results[0]);
-      if (token != null && token.isNotEmpty) {
+      // Follow continuation tokens on initial sync
+      String? token = extractContinuationToken(result);
+      int pageCount = 0;
+      while (token != null && token.isNotEmpty && pageCount < 3) {
+        pageCount++;
         try {
           final next = await browseContinuation(token);
-          if (next != null) {
-            extractPlaylistsFromData(next);
-          }
-        } catch (_) {}
+          if (next == null) break;
+          extractPlaylistsFromData(next);
+          token = extractContinuationToken(next);
+        } catch (_) {
+          break;
+        }
       }
     } catch (e) {
       debugPrint('getUserPlaylists error: $e');

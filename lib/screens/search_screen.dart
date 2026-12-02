@@ -373,8 +373,9 @@ class SearchScreenState extends ConsumerState<SearchScreen> {
 
     // 2. Loading state
     if (searchState.isLoading) {
-      return const SearchScreenSkeleton(
-        padding: EdgeInsets.fromLTRB(
+      return SearchScreenSkeleton(
+        category: searchState.selectedCategory,
+        padding: const EdgeInsets.fromLTRB(
           kSearchHorizontalPadding,
           8,
           kSearchHorizontalPadding,

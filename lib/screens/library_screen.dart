@@ -118,55 +118,61 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
               count: playlists.length + 1,
             ),
             const SizedBox(height: 12),
-            RepaintBoundary(
-              child: SizedBox(
-                height: cardHeight,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  itemCount: playlists.length + 2,
-                  separatorBuilder: (context, index) => const SizedBox(width: 14),
-                  itemBuilder: (context, index) {
-                  // 0: Liked Music playlist card
-                  if (index == 0) {
-                    return _buildLikedMusicAlbumCard(
-                      context,
-                      ref,
-                      cardWidth,
-                      allLikedMusic,
-                      ytLikesAsync.isLoading,
-                    );
-                  }
-                  // 1..playlists.length: User playlists
-                  if (index <= playlists.length) {
-                    final playlist = playlists[index - 1];
-                    return _buildPlaylistSquareCard(
-                      context,
-                      ref,
-                      playlist,
-                      cardWidth,
-                    );
-                  }
-                  // Last: Save Playlist action card
-                  return _buildActionSquareCard(
-                    cardWidth: cardWidth,
-                    icon: CupertinoIcons.plus,
-                    title: 'Save Playlist',
-                    subtitle: 'From YouTube',
-                    iconColor: Colors.white,
-                    onTap: () => _showSavePlaylistSheet(context, ref),
-                  );
-                },
+            if (playlistsAsync.isLoading && playlists.isEmpty && isLoggedIn)
+              LibraryHorizontalShelfSkeleton(cardWidth: cardWidth)
+            else
+              RepaintBoundary(
+                child: SizedBox(
+                  height: cardHeight,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    itemCount: playlists.length + 2,
+                    separatorBuilder: (context, index) =>
+                        const SizedBox(width: 14),
+                    itemBuilder: (context, index) {
+                      // 0: Liked Music playlist card
+                      if (index == 0) {
+                        return _buildLikedMusicAlbumCard(
+                          context,
+                          ref,
+                          cardWidth,
+                          allLikedMusic,
+                          ytLikesAsync.isLoading,
+                        );
+                      }
+                      // 1..playlists.length: User playlists
+                      if (index <= playlists.length) {
+                        final playlist = playlists[index - 1];
+                        return _buildPlaylistSquareCard(
+                          context,
+                          ref,
+                          playlist,
+                          cardWidth,
+                        );
+                      }
+                      // Last: Save Playlist action card
+                      return _buildActionSquareCard(
+                        cardWidth: cardWidth,
+                        icon: CupertinoIcons.plus,
+                        title: 'Save Playlist',
+                        subtitle: 'From YouTube',
+                        iconColor: Colors.white,
+                        onTap: () => _showSavePlaylistSheet(context, ref),
+                      );
+                    },
+                  ),
+                ),
               ),
-            ),
-          ),
           const SizedBox(height: 28),
 
           // 4. Albums Section (Features Liked Music as an album + user's saved albums from YouTube)
-          if (!isLoggedIn || albums.isNotEmpty) ...[
+          if (!isLoggedIn || albums.isNotEmpty || albumsAsync.isLoading) ...[
             _buildLibrarySectionHeader(title: 'Albums', count: albums.length),
             const SizedBox(height: 12),
-            if (albums.isEmpty && !isLoggedIn)
+            if (albumsAsync.isLoading && albums.isEmpty && isLoggedIn)
+              LibraryHorizontalShelfSkeleton(cardWidth: cardWidth)
+            else if (albums.isEmpty && !isLoggedIn)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: _buildEmptySectionBanner(
@@ -233,13 +239,18 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
             ],
 
             // 5. Artists Section (Features user's subscribed artists from YouTube)
-            if (!isLoggedIn || artists.isNotEmpty) ...[
+            if (!isLoggedIn || artists.isNotEmpty || artistsAsync.isLoading) ...[
               _buildLibrarySectionHeader(
                 title: 'Artists',
                 count: artists.length,
               ),
               const SizedBox(height: 12),
-              if (artists.isEmpty && !isLoggedIn)
+              if (artistsAsync.isLoading && artists.isEmpty && isLoggedIn)
+                LibraryHorizontalShelfSkeleton(
+                  cardWidth: cardWidth,
+                  isCircle: true,
+                )
+              else if (artists.isEmpty && !isLoggedIn)
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20),
                   child: _buildEmptySectionBanner(
@@ -341,7 +352,18 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     double cardWidth,
   ) {
     return ApplePressable(
-      onTap: () => playPlaylist(context, ref, playlist),
+      onTap: () => openAlbumScreen(
+        context,
+        AlbumItem(
+          id: playlist.id,
+          title: playlist.title,
+          artist: playlist.author,
+          thumbnailUrl: playlist.thumbnailUrl,
+          type: 'Playlist',
+          year: DateTime.now().year,
+          trackCount: playlist.trackCount ?? 0,
+        ),
+      ),
       borderRadius: BorderRadius.circular(14),
       child: SizedBox(
         width: cardWidth,

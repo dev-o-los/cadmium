@@ -47,6 +47,9 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
   Widget build(BuildContext context) {
     final homeDataAsync = ref.watch(homeDataProvider);
     final homeData = homeDataAsync.valueOrNull;
+    if (homeDataAsync.isLoading && homeData == null) {
+      return const ExploreScreenSkeleton();
+    }
     final trending = homeData?.trendingSongs ?? [];
     final topPadding = MediaQuery.of(context).padding.top;
 
