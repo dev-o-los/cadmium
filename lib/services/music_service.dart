@@ -87,13 +87,29 @@ class AnimatedArtworkData {
 /// Client configuration for InnerTube player requests.
 class _InnerTubeClientConfig {
   final String clientName;
+  final String clientId;
   final String clientVersion;
   final String userAgent;
+  final String? osName;
+  final String? osVersion;
+  final int? androidSdkVersion;
+  final String? deviceMake;
+  final String? deviceModel;
+  final bool useMusicHost;
+  final String? embedUrl;
 
   const _InnerTubeClientConfig({
     required this.clientName,
+    required this.clientId,
     required this.clientVersion,
     required this.userAgent,
+    this.osName,
+    this.osVersion,
+    this.androidSdkVersion,
+    this.deviceMake,
+    this.deviceModel,
+    this.useMusicHost = false,
+    this.embedUrl,
   });
 }
 
@@ -1288,31 +1304,80 @@ class MusicService {
 
   // Client tiers ordered by reliability and lack of PoToken/throttling barriers
   static const List<_InnerTubeClientConfig> _clientTiers = [
-    // Tier 1: VISIONOS - Does not require BotGuard/PoToken, provides full AAC streams,
-    // and serves unthrottled media without 403 dropoffs.
+    // Tier 1: ANDROID_VR - Direct unthrottled streamingData without PoToken
+    _InnerTubeClientConfig(
+      clientName: 'ANDROID_VR',
+      clientId: '28',
+      clientVersion: '1.65.10',
+      userAgent:
+          'com.google.android.apps.youtube.vr.oculus/1.65.10 (Linux; U; Android 12L; Build/SQ3A.220605.009.A1) gzip',
+      osName: 'Android',
+      osVersion: '12L',
+      androidSdkVersion: 32,
+      deviceMake: 'Oculus',
+      deviceModel: 'Quest 3',
+    ),
+    // Tier 2: VISIONOS - Full AAC streams without BotGuard/PoToken
     _InnerTubeClientConfig(
       clientName: 'VISIONOS',
+      clientId: '101',
       clientVersion: '1.02',
       userAgent:
           'com.google.visionos.youtube/1.02 (Apple Vision; visionOS 1.0)',
+      osName: 'visionOS',
+      osVersion: '1.0',
+      deviceMake: 'Apple',
+      deviceModel: 'RealityDevice14,1',
     ),
-    // Tier 2: ANDROID_VR - Oculus/Meta Quest client, direct streamingData
-    _InnerTubeClientConfig(
-      clientName: 'ANDROID_VR',
-      clientVersion: '1.65.10',
-      userAgent: 'com.google.android.apps.youtube.vr.oculus/1.65.10 (Linux; U; Android 12L; Build/SQ3A.220605.009.A1) gzip',
-    ),
-    // Tier 3: ANDROID - Native YouTube Android client
-    _InnerTubeClientConfig(
-      clientName: 'ANDROID',
-      clientVersion: '20.10.38',
-      userAgent: 'com.google.android.youtube/20.10.38 (Linux; U; Android 14; en_US; Pixel 7 Pro) gzip',
-    ),
-    // Tier 4: IOS - Native iOS client
+    // Tier 3: IOS - Native iOS client (AAC + HLS fallback)
     _InnerTubeClientConfig(
       clientName: 'IOS',
+      clientId: '5',
       clientVersion: '20.10.4',
-      userAgent: 'com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)',
+      userAgent:
+          'com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)',
+      osName: 'iPhone',
+      osVersion: '18.3.2.22D82',
+      deviceMake: 'Apple',
+      deviceModel: 'iPhone16,2',
+    ),
+    // Tier 4: ANDROID - Native YouTube Android client
+    _InnerTubeClientConfig(
+      clientName: 'ANDROID',
+      clientId: '3',
+      clientVersion: '20.10.38',
+      userAgent:
+          'com.google.android.youtube/20.10.38 (Linux; U; Android 14; en_US; Pixel 7 Pro) gzip',
+      osName: 'Android',
+      osVersion: '14',
+      androidSdkVersion: 34,
+      deviceMake: 'Google',
+      deviceModel: 'Pixel 7 Pro',
+    ),
+    // Tier 5: ANDROID_MUSIC - Native YouTube Music client
+    _InnerTubeClientConfig(
+      clientName: 'ANDROID_MUSIC',
+      clientId: '21',
+      clientVersion: '7.29.52',
+      userAgent:
+          'com.google.android.apps.youtube.music/7.29.52 (Linux; U; Android 14) gzip',
+      osName: 'Android',
+      osVersion: '14',
+      androidSdkVersion: 34,
+      deviceMake: 'Google',
+      deviceModel: 'Pixel 7 Pro',
+      useMusicHost: true,
+    ),
+    // Tier 6: TVHTML5_SIMPLY_EMBEDDED_PLAYER - Bypasses age/login/embed restrictions
+    _InnerTubeClientConfig(
+      clientName: 'TVHTML5_SIMPLY_EMBEDDED_PLAYER',
+      clientId: '85',
+      clientVersion: '2.0',
+      userAgent:
+          'Mozilla/5.0 (SMART-TV; LINUX; Tizen 7.0) AppleWebKit/537.36 (KHTML, like Gecko) 94.0.4606.31/7.0 TV Safari/537.36',
+      osName: 'Tizen',
+      osVersion: '7.0',
+      embedUrl: 'https://www.youtube.com/',
     ),
   ];
 
@@ -3957,10 +4022,23 @@ class MusicService {
     final cleanId = videoId.trim();
     if (cleanId.isEmpty) return [];
 
-    // 1. Primary: dart_ytmusic_api getUpNexts(videoId)
+    if (!_isInitialized) await initialize();
+
+    // 1. Primary: InnerTube "next" request with radio playlists (handles wrapped renderers & automix)
+    for (final playlistId in ['RDAMVM$cleanId', 'RD$cleanId']) {
+      try {
+        final songs = await _fetchRadioFromNext(cleanId, playlistId);
+        if (songs.isNotEmpty) return songs;
+      } catch (e) {
+        debugPrint(
+          '[MusicService] getSongRadio InnerTube next ($playlistId) error: $e',
+        );
+      }
+    }
+
+    // 2. Secondary: dart_ytmusic_api getUpNexts(videoId)
     try {
       if (RegExp(r'^[a-zA-Z0-9-_]{11}$').hasMatch(cleanId)) {
-        if (!_isInitialized) await initialize();
         final upNexts = await _ytMusic.getUpNexts(cleanId);
         if (upNexts.isNotEmpty) {
           final results = upNexts
@@ -3988,63 +4066,12 @@ class MusicService {
       debugPrint('[MusicService] getSongRadio _ytMusic.getUpNexts error: $e');
     }
 
-    // 2. Secondary: InnerTube "next" request with radio playlist "RDAMVM$cleanId"
+    // 3. Fallback: Search similar tracks by artist (keeps the same vibe/artist)
     try {
-      final data = await _ytMusic.constructRequest(
-        'next',
-        body: {
-          'videoId': cleanId,
-          'playlistId': 'RDAMVM$cleanId',
-          'isAudioOnly': true,
-        },
-      );
-
-      final tabs =
-          data?['contents']?['singleColumnMusicWatchNextResultsRenderer']?['tabbedRenderer']?['watchNextTabbedResultsRenderer']?['tabs']?[0]?['tabRenderer']?['content']?['musicQueueRenderer']?['content']?['playlistPanelRenderer']?['contents'];
-
-      if (tabs is List && tabs.isNotEmpty) {
-        final List<SongItem> songs = [];
-        for (final item in tabs.skip(1)) {
-          final renderer = item['playlistPanelVideoRenderer'];
-          if (renderer == null) continue;
-          final vidId = renderer['videoId']?.toString() ?? '';
-          if (vidId.isEmpty || vidId == cleanId) continue;
-          final songTitle =
-              renderer['title']?['runs']?[0]?['text']?.toString() ?? '';
-          final longBylineRuns = renderer['longBylineText']?['runs'];
-          final artistName = longBylineRuns?[0]?['text']?.toString() ?? '';
-          final albumName =
-              (longBylineRuns is List && longBylineRuns.length > 2)
-              ? longBylineRuns[2]['text']?.toString()
-              : null;
-          final thumbs = renderer['thumbnail']?['thumbnails'];
-          final thumbUrl = (thumbs is List && thumbs.isNotEmpty)
-              ? SongItem.upgradeThumbnail(thumbs.last['url']?.toString())
-              : null;
-          final durationSec = parseDurationString(
-            renderer['lengthText']?['runs']?[0]?['text']?.toString(),
-          );
-
-          songs.add(
-            SongItem(
-              id: vidId,
-              title: songTitle.isNotEmpty ? songTitle : 'Unknown Title',
-              artist: SongItem.sanitizeArtist(artistName),
-              album: albumName,
-              thumbnailUrl: thumbUrl,
-              durationSeconds: durationSec,
-            ),
-          );
-        }
-        if (songs.isNotEmpty) return songs;
-      }
-    } catch (e) {
-      debugPrint('[MusicService] getSongRadio InnerTube next error: $e');
-    }
-
-    // 3. Fallback: Search similar tracks by artist and title
-    try {
-      final query = '${artist ?? ''} ${title ?? ''}'.trim();
+      final cleanArtist = (artist ?? '').trim();
+      final query = cleanArtist.isNotEmpty
+          ? cleanArtist
+          : (title ?? '').trim();
       if (query.isNotEmpty) {
         final searchResults = await searchSongs(query);
         final filtered = searchResults.where((s) => s.id != cleanId).toList();
@@ -4053,6 +4080,85 @@ class MusicService {
     } catch (_) {}
 
     return [];
+  }
+
+  Future<List<SongItem>> _fetchRadioFromNext(
+    String videoId,
+    String playlistId, {
+    bool allowAutomixFollow = true,
+  }) async {
+    final data = await _ytMusic.constructRequest(
+      'next',
+      body: {
+        'videoId': videoId,
+        'playlistId': playlistId,
+        'isAudioOnly': true,
+      },
+    );
+
+    final tabs =
+        data?['contents']?['singleColumnMusicWatchNextResultsRenderer']?['tabbedRenderer']?['watchNextTabbedResultsRenderer']?['tabs']?[0]?['tabRenderer']?['content']?['musicQueueRenderer']?['content']?['playlistPanelRenderer']?['contents'];
+
+    if (tabs is! List || tabs.isEmpty) return [];
+
+    final List<SongItem> songs = [];
+    String? automixPlaylistId;
+
+    for (final item in tabs) {
+      if (item is! Map) continue;
+
+      final directRenderer = item['playlistPanelVideoRenderer'];
+      final wrapperRenderer =
+          item['playlistPanelVideoWrapperRenderer']?['primaryRenderer']?['playlistPanelVideoRenderer'];
+      final renderer = (directRenderer ?? wrapperRenderer);
+
+      if (renderer is Map) {
+        final vidId = renderer['videoId']?.toString() ?? '';
+        if (vidId.isEmpty || vidId == videoId) continue;
+        final songTitle =
+            renderer['title']?['runs']?[0]?['text']?.toString() ?? '';
+        final longBylineRuns = renderer['longBylineText']?['runs'];
+        final artistName = longBylineRuns?[0]?['text']?.toString() ?? '';
+        final albumName =
+            (longBylineRuns is List && longBylineRuns.length > 2)
+            ? longBylineRuns[2]['text']?.toString()
+            : null;
+        final thumbs = renderer['thumbnail']?['thumbnails'];
+        final thumbUrl = (thumbs is List && thumbs.isNotEmpty)
+            ? SongItem.upgradeThumbnail(thumbs.last['url']?.toString())
+            : null;
+        final durationSec = parseDurationString(
+          renderer['lengthText']?['runs']?[0]?['text']?.toString(),
+        );
+
+        songs.add(
+          SongItem(
+            id: vidId,
+            title: songTitle.isNotEmpty ? songTitle : 'Unknown Title',
+            artist: SongItem.sanitizeArtist(artistName),
+            album: albumName,
+            thumbnailUrl: thumbUrl,
+            durationSeconds: durationSec,
+          ),
+        );
+      } else if (allowAutomixFollow && item['automixPreviewVideoRenderer'] != null) {
+        final automix = item['automixPreviewVideoRenderer']?['content']?['automixPlaylistVideoRenderer'];
+        final nextPid = automix?['navigationEndpoint']?['watchPlaylistEndpoint']?['playlistId']?.toString();
+        if (nextPid != null && nextPid.isNotEmpty && nextPid != playlistId) {
+          automixPlaylistId = nextPid;
+        }
+      }
+    }
+
+    if (songs.isEmpty && automixPlaylistId != null && allowAutomixFollow) {
+      return _fetchRadioFromNext(
+        videoId,
+        automixPlaylistId,
+        allowAutomixFollow: false,
+      );
+    }
+
+    return songs;
   }
 
   /// Searches artists on YouTube Music.
@@ -6135,8 +6241,8 @@ class MusicService {
     // Try each client tier in order until a verified stream is obtained
     for (final client in _clientTiers) {
       try {
-        final streamInfo = await _extractWithClient(trimmedId, client);
-        if (streamInfo != null) {
+        final candidates = await _extractCandidatesWithClient(trimmedId, client);
+        for (final streamInfo in candidates) {
           // Probe stream URL with bounded range (0-1024) to ensure HTTP 206 / 200 before returning
           final isViable = await _probeStreamUrl(
             streamInfo.url,
@@ -6161,6 +6267,9 @@ class MusicService {
         }
       } catch (e) {
         lastError = e;
+        debugPrint(
+          '[MusicService] Stream resolution failed for ${client.clientName} ($trimmedId): $e',
+        );
         // Continue to fallback client
       }
     }
@@ -6411,63 +6520,116 @@ class MusicService {
     return info.url;
   }
 
-  /// Queries the InnerTube player endpoint with the given client profile.
-  Future<AudioStreamInfo?> _extractWithClient(
+  /// Queries the InnerTube player endpoint directly with clean, matching native client
+  /// headers and returns prioritized audio stream candidates for [videoId].
+  Future<List<AudioStreamInfo>> _extractCandidatesWithClient(
     String videoId,
     _InnerTubeClientConfig clientConfig,
   ) async {
-    final data = await _ytMusic.constructRequest(
-      "player",
-      body: {"videoId": videoId},
-      options: ClientRequestOptions(
-        clientName: clientConfig.clientName,
-        clientVersion: clientConfig.clientVersion,
-      ),
+    final host = clientConfig.useMusicHost
+        ? 'https://music.youtube.com'
+        : 'https://www.youtube.com';
+    final apiKey = _ytMusic.config['INNERTUBE_API_KEY']?.toString() ?? '';
+    final uri = Uri.parse('$host/youtubei/v1/player').replace(
+      queryParameters: {
+        'prettyPrint': 'false',
+        if (apiKey.isNotEmpty) 'key': apiKey,
+      },
     );
 
-    if (data is! Map) return null;
+    final clientContext = <String, dynamic>{
+      'clientName': clientConfig.clientName,
+      'clientVersion': clientConfig.clientVersion,
+      'hl': 'en',
+      'gl': _ytMusic.config['GL']?.toString() ?? 'US',
+      if (clientConfig.osName != null) 'osName': clientConfig.osName,
+      if (clientConfig.osVersion != null) 'osVersion': clientConfig.osVersion,
+      if (clientConfig.androidSdkVersion != null)
+        'androidSdkVersion': clientConfig.androidSdkVersion,
+      if (clientConfig.deviceMake != null)
+        'deviceMake': clientConfig.deviceMake,
+      if (clientConfig.deviceModel != null)
+        'deviceModel': clientConfig.deviceModel,
+    };
+
+    final contextMap = <String, dynamic>{
+      'client': clientContext,
+      'user': {'lockedSafetyMode': false},
+      if (clientConfig.embedUrl != null)
+        'thirdParty': {'embedUrl': clientConfig.embedUrl},
+    };
+
+    final body = <String, dynamic>{
+      'context': contextMap,
+      'videoId': videoId,
+      'contentCheckOk': true,
+      'racyCheckOk': true,
+      'playbackContext': {
+        'contentPlaybackContext': {'html5Preference': 'HTML5_PREF_WANTS'},
+      },
+    };
+
+    final httpClient = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 6);
+    Map<String, dynamic>? data;
+    try {
+      final request = await httpClient.postUrl(uri);
+      request.headers.set('Content-Type', 'application/json');
+      request.headers.set('User-Agent', clientConfig.userAgent);
+      request.headers.set('X-YouTube-Client-Name', clientConfig.clientId);
+      request.headers.set(
+        'X-YouTube-Client-Version',
+        clientConfig.clientVersion,
+      );
+      request.headers.set('Origin', host);
+
+      final visitorData = _ytMusic.config['VISITOR_DATA']?.toString();
+      if (visitorData != null && visitorData.isNotEmpty) {
+        request.headers.set('X-Goog-Visitor-Id', visitorData);
+      }
+
+      if (clientConfig.useMusicHost) {
+        final cookies = await _ytMusic.cookieJar.loadForRequest(uri);
+        if (cookies.isNotEmpty) {
+          request.headers.set(
+            'Cookie',
+            cookies.map((c) => '${c.name}=${c.value}').join('; '),
+          );
+        }
+      }
+
+      request.add(utf8.encode(json.encode(body)));
+      final response = await request.close().timeout(
+        const Duration(seconds: 6),
+      );
+      final responseBody = await utf8.decodeStream(response);
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        return const [];
+      }
+      final decoded = json.decode(responseBody);
+      if (decoded is Map<String, dynamic>) {
+        data = decoded;
+      } else if (decoded is Map) {
+        data = Map<String, dynamic>.from(decoded);
+      }
+    } finally {
+      httpClient.close(force: true);
+    }
+
+    if (data == null) return const [];
 
     final playabilityStatus =
         data['playabilityStatus'] as Map<String, dynamic>?;
-    if (playabilityStatus != null && playabilityStatus['status'] != 'OK') {
-      return null;
+    final status = playabilityStatus?['status']?.toString();
+    if (status != null && status != 'OK') {
+      debugPrint(
+        '[MusicService] ${clientConfig.clientName} playabilityStatus=$status (${playabilityStatus?['reason'] ?? ''}) for $videoId',
+      );
+      return const [];
     }
 
     final streamingData = data['streamingData'] as Map<String, dynamic>?;
-    if (streamingData == null) return null;
-
-    final adaptiveFormats =
-        streamingData['adaptiveFormats'] as List<dynamic>? ?? [];
-
-    // Filter available audio formats with direct playable URLs
-    final audioFormats = adaptiveFormats.where((f) {
-      final mime = f['mimeType'] as String? ?? '';
-      return mime.startsWith('audio/') && f.containsKey('url');
-    }).toList();
-
-    if (audioFormats.isEmpty) return null;
-
-    // Sort by bitrate descending
-    audioFormats.sort((a, b) {
-      final bBitrate = (b['bitrate'] as num?)?.toInt() ?? 0;
-      final aBitrate = (a['bitrate'] as num?)?.toInt() ?? 0;
-      return bBitrate.compareTo(aBitrate);
-    });
-
-    // Prefer AAC (audio/mp4) for 100% universal hardware decoding across Android & Apple platforms
-    final selectedFormat = audioFormats.firstWhere(
-      (f) => (f['mimeType'] as String? ?? '').contains('audio/mp4'),
-      orElse: () => audioFormats.first,
-    );
-
-    final streamUrl = selectedFormat['url'] as String?;
-    if (streamUrl == null || streamUrl.isEmpty) return null;
-
-    final bitrate = (selectedFormat['bitrate'] as num?)?.toInt() ?? 128000;
-    final mimeType = selectedFormat['mimeType'] as String? ?? 'audio/mp4';
-    final contentLength = int.tryParse(
-      selectedFormat['contentLength'] as String? ?? '',
-    );
+    if (streamingData == null) return const [];
 
     int? durationMs;
     final videoDetails = data['videoDetails'] as Map<String, dynamic>?;
@@ -6477,21 +6639,98 @@ class MusicService {
         durationMs = lenSec * 1000;
       }
     }
-    if (durationMs == null && selectedFormat['approxDurationMs'] != null) {
-      durationMs = int.tryParse(selectedFormat['approxDurationMs'].toString());
+
+    final headers = {'User-Agent': clientConfig.userAgent};
+    final List<AudioStreamInfo> candidates = [];
+
+    final adaptiveFormats =
+        streamingData['adaptiveFormats'] as List<dynamic>? ?? [];
+    final allAudio = adaptiveFormats.whereType<Map>().where((f) {
+      final mime = f['mimeType']?.toString() ?? '';
+      final url = f['url']?.toString() ?? '';
+      return mime.startsWith('audio/') && url.isNotEmpty;
+    }).toList();
+
+    // Prefer original/default audio track and exclude auto-dubbed tracks when defaults exist
+    final defaultAudio = allAudio.where((f) {
+      final track = f['audioTrack'];
+      final isAutoDubbed = f['isAutoDubbed'] == true;
+      if (isAutoDubbed) return false;
+      if (track is Map && track['audioIsDefault'] == false) return false;
+      return true;
+    }).toList();
+    final audioFormats = defaultAudio.isNotEmpty ? defaultAudio : allAudio;
+
+    // Sort by bitrate descending
+    audioFormats.sort((a, b) {
+      final bBitrate = (b['bitrate'] as num?)?.toInt() ?? 0;
+      final aBitrate = (a['bitrate'] as num?)?.toInt() ?? 0;
+      return bBitrate.compareTo(aBitrate);
+    });
+
+    // Prioritize AAC (audio/mp4) first, then Opus/WebM, keeping top 3 candidates
+    final mp4Audio = audioFormats
+        .where((f) => (f['mimeType']?.toString() ?? '').contains('audio/mp4'))
+        .toList();
+    final otherAudio = audioFormats
+        .where((f) => !(f['mimeType']?.toString() ?? '').contains('audio/mp4'))
+        .toList();
+
+    for (final f in [...mp4Audio.take(2), ...otherAudio.take(1)]) {
+      final url = f['url']?.toString();
+      if (url == null || url.isEmpty) continue;
+      final approxMs = f['approxDurationMs'] != null
+          ? int.tryParse(f['approxDurationMs'].toString())
+          : null;
+      candidates.add(
+        AudioStreamInfo(
+          url: url,
+          headers: headers,
+          bitrate: (f['bitrate'] as num?)?.toInt() ?? 128000,
+          mimeType: f['mimeType']?.toString() ?? 'audio/mp4',
+          contentLength: int.tryParse(f['contentLength']?.toString() ?? ''),
+          durationMs: durationMs ?? approxMs,
+        ),
+      );
     }
 
-    return AudioStreamInfo(
-      url: streamUrl,
-      headers: {'User-Agent': clientConfig.userAgent},
-      bitrate: bitrate,
-      mimeType: mimeType,
-      contentLength: contentLength,
-      durationMs: durationMs,
-    );
+    // Fallback to muxed formats (e.g. itag=18 MP4) if adaptive audio isn't available
+    final muxedFormats = (streamingData['formats'] as List<dynamic>? ?? [])
+        .whereType<Map>()
+        .where((f) => (f['url']?.toString() ?? '').isNotEmpty)
+        .toList();
+    if (muxedFormats.isNotEmpty) {
+      final f = muxedFormats.first;
+      candidates.add(
+        AudioStreamInfo(
+          url: f['url'].toString(),
+          headers: headers,
+          bitrate: (f['bitrate'] as num?)?.toInt() ?? 128000,
+          mimeType: f['mimeType']?.toString() ?? 'video/mp4',
+          contentLength: int.tryParse(f['contentLength']?.toString() ?? ''),
+          durationMs: durationMs,
+        ),
+      );
+    }
+
+    // Final fallback on this client: HLS manifest URL (supported natively by ExoPlayer/AVPlayer)
+    final hlsUrl = streamingData['hlsManifestUrl']?.toString();
+    if (hlsUrl != null && hlsUrl.isNotEmpty) {
+      candidates.add(
+        AudioStreamInfo(
+          url: hlsUrl,
+          headers: headers,
+          bitrate: 128000,
+          mimeType: 'application/x-mpegURL',
+          durationMs: durationMs,
+        ),
+      );
+    }
+
+    return candidates;
   }
 
-  /// Direct HTTP probe to verify that the stream URL actually serves bytes
+  /// Direct HTTP probe to verify that the stream URL actually serves media bytes
   /// with the designated headers before handing it to the player.
   Future<bool> _probeStreamUrl(
     String streamUrl,
@@ -6502,13 +6741,19 @@ class MusicService {
       client = HttpClient()..connectionTimeout = const Duration(seconds: 4);
       final request = await client.getUrl(Uri.parse(streamUrl));
       headers.forEach((k, v) => request.headers.set(k, v));
-      request.headers.set('Range', 'bytes=0-1024');
+      final isHls = streamUrl.contains('.m3u8');
+      if (!isHls) {
+        request.headers.set('Range', 'bytes=0-1024');
+      }
 
       final response = await request.close().timeout(
         const Duration(seconds: 4),
       );
+      final contentType = response.headers.contentType?.mimeType ?? '';
+      final isHtmlError = contentType.contains('text/html');
       final isSuccess =
-          response.statusCode == 206 || response.statusCode == 200;
+          !isHtmlError &&
+          (response.statusCode == 206 || response.statusCode == 200);
       await response.drain();
       return isSuccess;
     } catch (_) {

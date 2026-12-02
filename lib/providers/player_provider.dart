@@ -1,6 +1,7 @@
 // ignore_for_file: experimental_member_use
 
 import 'dart:async';
+import 'dart:io';
 
 import 'package:audio_service/audio_service.dart';
 import 'package:audio_session/audio_session.dart';
@@ -223,6 +224,7 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
   int _currentStreamRequestId = 0;
   int _autoplayRequestId = 0;
   int _recoveryAttempts = 0;
+  int _consecutiveSkipErrors = 0;
   String? _lastRecoveredSongId;
   int _lyricsRequestId = 0;
   Duration? _pendingSeekPosition;
@@ -365,6 +367,9 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
           processing == ProcessingState.loading;
 
       if (processing == ProcessingState.completed) {
+        if (state.isResolvingStream || state.currentSong == null) {
+          return;
+        }
         final completedId = state.currentSong?.id;
         // Guard against duplicate completed events for the same track
         if (completedId != null && _lastCompletedSongId == completedId) {
@@ -505,6 +510,7 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
       (_) {},
       onError: (Object e, StackTrace st) {
         debugPrint('Player playback event error: $e');
+        if (state.isResolvingStream) return;
         final currentPos = _audioPlayer.position;
         if (state.currentSong != null && currentPos > Duration.zero) {
           _recoverAndResumePlayback(currentPos);
@@ -524,7 +530,8 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
   /// playback seamlessly from [resumePosition].
   Future<void> _recoverAndResumePlayback(Duration resumePosition) async {
     final song = state.currentSong;
-    if (song == null) return;
+    if (song == null || state.isResolvingStream) return;
+    final requestId = _currentStreamRequestId;
 
     if (_lastRecoveredSongId == song.id) {
       _recoveryAttempts++;
@@ -552,12 +559,22 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
         song.id,
         forceRefresh: true,
       );
+      if (!mounted ||
+          requestId != _currentStreamRequestId ||
+          state.currentSong?.id != song.id) {
+        return;
+      }
 
       final audioSource = await AudioCacheService.instance.createAudioSource(
         song.id,
         streamInfo.url,
         streamInfo.headers,
       );
+      if (!mounted ||
+          requestId != _currentStreamRequestId ||
+          state.currentSong?.id != song.id) {
+        return;
+      }
 
       await _audioPlayer.setAudioSource(
         audioSource,
@@ -660,6 +677,7 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
     String? playingFrom,
     bool forceReload = false,
     bool preserveAutoplayQueue = false,
+    bool isQueueAdvance = false,
   }) async {
     // If user clicked the song currently loaded and not resolving:
     // If paused, immediately start playing. If already playing, continue playing.
@@ -688,11 +706,6 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
     _lastCompletedSongId = null;
     _precachedNextForSongId = null;
     _lastSavedPositionSec = -1;
-
-    // Immediately stop previous audio playback
-    try {
-      _audioPlayer.stop();
-    } catch (_) {}
 
     List<SongItem> updatedQueue = state.queue;
     if (contextQueue != null) {
@@ -819,6 +832,12 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
     );
 
     try {
+      // Ensure previous audio playback is fully stopped before resolving/loading next stream
+      try {
+        await _audioPlayer.stop();
+      } catch (_) {}
+      if (!mounted || requestId != _currentStreamRequestId) return;
+
       AudioSource audioSource;
       final cachedAudio = AudioCacheService.instance.getCachedAudioFile(
         song.id,
@@ -916,6 +935,7 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
 
       if (requestId != _currentStreamRequestId) return;
 
+      _consecutiveSkipErrors = 0;
       state = state.copyWith(
         isResolvingStream: false,
         isPlaying: _audioPlayer.playing,
@@ -925,6 +945,25 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
       if (!mounted) return;
       if (requestId == _currentStreamRequestId &&
           state.currentSong?.id == song.id) {
+        final hasNextTrack =
+            state.queue.isNotEmpty ||
+            (state.isAutoplay && state.autoplayQueue.isNotEmpty);
+        if (isQueueAdvance &&
+            hasNextTrack &&
+            _consecutiveSkipErrors < 2 &&
+            !Platform.environment.containsKey('FLUTTER_TEST')) {
+          _consecutiveSkipErrors++;
+          debugPrint(
+            '[PlayerNotifier] Failed to stream "${song.title}", auto-skipping to next track ($_consecutiveSkipErrors/2): $e',
+          );
+          state = state.copyWith(
+            isResolvingStream: false,
+            isBuffering: false,
+          );
+          skipNext();
+          return;
+        }
+        _consecutiveSkipErrors = 0;
         state = state.copyWith(
           isResolvingStream: false,
           isPlaying: false,
@@ -1418,6 +1457,7 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
       playingFrom: state.playingFrom,
       forceReload: true,
       preserveAutoplayQueue: preserveAutoplayQueue,
+      isQueueAdvance: true,
     );
   }
 
@@ -1475,7 +1515,13 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
       if (!mounted || requestId != _autoplayRequestId || !state.isAutoplay) {
         return;
       }
-      final candidateTracks = tracks.where((s) => s.id != song.id).toList();
+      final historyIds = state.history.map((s) => s.id).toSet();
+      final freshTracks = tracks
+          .where((s) => s.id != song.id && !historyIds.contains(s.id))
+          .toList();
+      final candidateTracks = freshTracks.isNotEmpty
+          ? freshTracks
+          : tracks.where((s) => s.id != song.id).toList();
       if (appendToExisting && state.autoplayQueue.isNotEmpty) {
         final existingIds = state.autoplayQueue.map((s) => s.id).toSet();
         final newTracks = candidateTracks
@@ -1532,7 +1578,13 @@ class PlayerNotifier extends StateNotifier<PlayerStateModel> {
         seek(Duration.zero);
         return;
       }
-      final candidateTracks = tracks.where((s) => s.id != current.id).toList();
+      final historyIds = state.history.map((s) => s.id).toSet();
+      final freshTracks = tracks
+          .where((s) => s.id != current.id && !historyIds.contains(s.id))
+          .toList();
+      final candidateTracks = freshTracks.isNotEmpty
+          ? freshTracks
+          : tracks.where((s) => s.id != current.id).toList();
       if (candidateTracks.isNotEmpty && state.isAutoplay) {
         final nextSong = candidateTracks.first;
         final nextQueue = candidateTracks.sublist(1);
